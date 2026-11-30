@@ -607,6 +607,7 @@ private fun LeagueCircleItem(
                         else -> {
                             LeagueCrestImage(
                                 logoUrl = league.getLogoUrl(isDark),
+                                logoRes = league.getLogoRes(isDark),
                                 contentDescription = stringResource(
                                     R.string.cd_league_logo,
                                     stringResource(league.nameRes)

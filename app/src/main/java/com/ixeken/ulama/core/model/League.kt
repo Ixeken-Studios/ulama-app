@@ -1,5 +1,6 @@
 package com.ixeken.ulama.core.model
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.ixeken.ulama.R
@@ -36,7 +37,9 @@ enum class League(
     val tableLegend: List<TableLegendEntry> = emptyList(),
     val groupCutoffs: List<TableCutoff> = emptyList(),
     val groupLegend: List<TableLegendEntry> = emptyList(),
-    val mergeStandingsGroups: Boolean = false
+    val mergeStandingsGroups: Boolean = false,
+    @param:DrawableRes val lightLogoRes: Int? = null,
+    @param:DrawableRes val darkLogoRes: Int? = null
 ) {
     FAVORITES(
         code = "favorites",
@@ -293,6 +296,8 @@ enum class League(
         nameRes = R.string.league_esp_w_1,
         lightLogoUrl = "",
         darkLogoUrl = "",
+        lightLogoRes = R.drawable.ic_league_esp_w_1_light,
+        darkLogoRes = R.drawable.ic_league_esp_w_1_dark,
         region = LeagueRegion.EUROPE,
         subRegionRes = R.string.subregion_spain,
         tableCutoffs = listOf(
@@ -327,6 +332,8 @@ enum class League(
         nameRes = R.string.league_mex_w_1,
         lightLogoUrl = "",
         darkLogoUrl = "",
+        lightLogoRes = R.drawable.ic_league_mex_w_1_light,
+        darkLogoRes = R.drawable.ic_league_mex_w_1_dark,
         region = LeagueRegion.AMERICAS,
         subRegionRes = R.string.subregion_mexico,
         knockoutBracketTeams = 8,
@@ -624,6 +631,12 @@ enum class League(
      * Resuelve la URL del logotipo segun la configuracion de brillo del tema activo.
      */
     fun getLogoUrl(isDark: Boolean): String = if (isDark) darkLogoUrl else lightLogoUrl
+
+    /**
+     * Resuelve el recurso local del logotipo cuando la competicion se respalda dentro del APK.
+     */
+    @DrawableRes
+    fun getLogoRes(isDark: Boolean): Int? = if (isDark) darkLogoRes else lightLogoRes
 
     companion object {
         /**

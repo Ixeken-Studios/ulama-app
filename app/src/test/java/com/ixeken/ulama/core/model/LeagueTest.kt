@@ -23,10 +23,9 @@ class LeagueTest {
             assertFalse(league.isInternational)
             assertFalse(league.isVirtual)
             assertTrue(league.code.isNotBlank())
-            if (league != League.LIGA_MX_FEMENIL && league != League.LIGA_F) {
-                assertTrue(league.lightLogoUrl.isNotBlank())
-                assertTrue(league.darkLogoUrl.isNotBlank())
-            }
+            val hasRemoteLogos = league.lightLogoUrl.isNotBlank() && league.darkLogoUrl.isNotBlank()
+            val hasLocalLogos = league.lightLogoRes != null && league.darkLogoRes != null
+            assertTrue("Missing light/dark logos for ${league.name}", hasRemoteLogos || hasLocalLogos)
         }
 
         League.internationalLeagues.forEach { league ->
@@ -86,6 +85,8 @@ class LeagueTest {
         assertEquals("mex.w.1", League.LIGA_MX_FEMENIL.code)
         assertTrue(League.LIGA_MX_FEMENIL.mergeStandingsGroups)
         assertEquals("", League.LIGA_MX_FEMENIL.lightLogoUrl)
+        assertNotNull(League.LIGA_MX_FEMENIL.getLogoRes(false))
+        assertNotNull(League.LIGA_MX_FEMENIL.getLogoRes(true))
         assertEquals(8, League.LIGA_MX_FEMENIL.knockoutBracketTeams)
     }
 
@@ -170,6 +171,8 @@ class LeagueTest {
         assertEquals(LeagueRegion.EUROPE, League.LIGA_F.region)
         assertEquals(listOf(1, 3, 14), League.LIGA_F.tableCutoffs.map { it.rankAfter })
         assertEquals("", League.LIGA_F.lightLogoUrl)
+        assertNotNull(League.LIGA_F.getLogoRes(false))
+        assertNotNull(League.LIGA_F.getLogoRes(true))
 
         assertEquals("tur.1", League.SUPER_LIG.code)
         assertEquals(LeagueRegion.EUROPE, League.SUPER_LIG.region)

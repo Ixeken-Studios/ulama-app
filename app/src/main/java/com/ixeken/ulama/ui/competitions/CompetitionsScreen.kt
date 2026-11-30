@@ -904,6 +904,7 @@ private fun SegmentedLeagueGroup(
                 leadingContent = {
                     LeagueCrestImage(
                         logoUrl = league.getLogoUrl(isDark),
+                        logoRes = league.getLogoRes(isDark),
                         contentDescription = stringResource(R.string.cd_league_logo, leagueName),
                         modifier = Modifier.size(UlamaTheme.dimensions.leagueLogoList)
                     )
@@ -1234,6 +1235,7 @@ private fun TeamsGridContent(
                     } else {
                         LeagueCrestImage(
                             logoUrl = league.getLogoUrl(isDark),
+                            logoRes = league.getLogoRes(isDark),
                             contentDescription = stringResource(
                                 R.string.cd_league_logo,
                                 stringResource(league.nameRes)
@@ -1583,6 +1585,7 @@ private fun SearchOverlayResults(
                     leadingContent = {
                         LeagueCrestImage(
                             logoUrl = league.getLogoUrl(isDark),
+                            logoRes = league.getLogoRes(isDark),
                             contentDescription = stringResource(R.string.cd_league_logo, leagueName),
                             modifier = Modifier.size(UlamaTheme.dimensions.leagueLogoList)
                         )

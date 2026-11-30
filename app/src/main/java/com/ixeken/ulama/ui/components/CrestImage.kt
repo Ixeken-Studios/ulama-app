@@ -1,5 +1,7 @@
 package com.ixeken.ulama.ui.components
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -131,6 +133,7 @@ fun TeamCrestImage(
  * @param logoUrl URL del logotipo de la liga segun el brillo del tema activo.
  * @param contentDescription Descripcion accesible del torneo para TalkBack.
  * @param modifier Modificador de dimensiones o ubicacion aplicado al icono.
+ * @param logoRes Recurso drawable local prioritario cuando la competicion se empaqueta en la app.
  * @param fallbackTint Tinte aplicado sobre el icono de trofeo alternativo.
  */
 @Composable
@@ -138,13 +141,22 @@ fun LeagueCrestImage(
     logoUrl: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    @DrawableRes logoRes: Int? = null,
     fallbackTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     val context = LocalContext.current
     val isDataSaver = UlamaTheme.isDataSaver
-    var hasLoadError by remember(logoUrl, isDataSaver) { mutableStateOf(false) }
+    var hasLoadError by remember(logoUrl, logoRes, isDataSaver) { mutableStateOf(false) }
 
-    if (!logoUrl.isNullOrBlank() && !hasLoadError) {
+    if (logoRes != null) {
+        // Priorizamos recursos empaquetados localmente para ligas sin emblema en ESPN sin consumo de red.
+        Image(
+            painter = painterResource(logoRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else if (!logoUrl.isNullOrBlank() && !hasLoadError) {
         val imageRequest = remember(context, logoUrl, isDataSaver) {
             ImageRequest.Builder(context)
                 .data(logoUrl)

@@ -169,6 +169,7 @@ private fun MatchRow(
                     if (hasBadge) {
                         LeagueCrestImage(
                             logoUrl = match.league.getLogoUrl(isDark),
+                            logoRes = match.league.getLogoRes(isDark),
                             contentDescription = stringResource(match.league.nameRes),
                             modifier = Modifier.size(UlamaTheme.dimensions.iconSmall)
                         )
