@@ -2783,6 +2783,165 @@ class MatchRepositoryTest {
         freshRepo.getMatches(league = League.PREMIER_LEAGUE, cacheOnly = true)
         assertTrue(capturedHeaders.all { it == com.ixeken.ulama.core.network.CacheInterceptor.CACHE_CONTROL_DISK_SEED })
     }
+
+    @Test
+    fun maskedNationalTeam_redactsNameAbbreviationAndLogoAcrossMatchesStandingsAndDetail() = runBlocking {
+        val todayIso = "${LocalDate.now(ZoneId.systemDefault())}T19:00:00Z"
+        val maskedApi = object : EspnApiService {
+            override suspend fun getScoreboard(
+                league: String,
+                dates: String?,
+                limit: Int?,
+                cacheControl: String?
+            ): EspnScoreboardResponse = EspnScoreboardResponse(
+                events = listOf(
+                    EspnEventDto(
+                        id = "nations_1",
+                        date = todayIso,
+                        competitions = listOf(
+                            EspnCompetitionDto(
+                                id = "nations_1",
+                                date = todayIso,
+                                competitors = listOf(
+                                    EspnCompetitorDto(
+                                        id = "461",
+                                        homeAway = "home",
+                                        score = "1",
+                                        team = EspnTeamDto(
+                                            id = "461",
+                                            name = "Israel",
+                                            displayName = "Israel",
+                                            shortDisplayName = "Israel",
+                                            abbreviation = "ISR",
+                                            logo = "https://a.espncdn.com/i/teamlogos/countries/500/isr.png"
+                                        )
+                                    ),
+                                    EspnCompetitorDto(
+                                        id = "478",
+                                        homeAway = "away",
+                                        score = "2",
+                                        winner = true,
+                                        team = EspnTeamDto(
+                                            id = "478",
+                                            name = "France",
+                                            displayName = "France",
+                                            shortDisplayName = "France",
+                                            abbreviation = "FRA",
+                                            logo = "https://a.espncdn.com/i/teamlogos/countries/500/fra.png"
+                                        )
+                                    )
+                                ),
+                                status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true, detail = "FT"))
+                            )
+                        )
+                    )
+                )
+            )
+
+            override suspend fun getStandings(league: String, cacheControl: String?): EspnStandingsResponse =
+                EspnStandingsResponse(
+                    children = listOf(
+                        com.ixeken.ulama.data.espn.model.EspnStandingsChildDto(
+                            name = "League A - Group 2",
+                            standings = com.ixeken.ulama.data.espn.model.EspnStandingsEntriesDto(
+                                entries = listOf(
+                                    com.ixeken.ulama.data.espn.model.EspnStandingsEntryDto(
+                                        team = com.ixeken.ulama.data.espn.model.EspnStandingsTeamDto(
+                                            id = "461",
+                                            name = "Israel",
+                                            displayName = "Israel",
+                                            shortDisplayName = "Israel",
+                                            abbreviation = "ISR",
+                                            logos = listOf(com.ixeken.ulama.data.espn.model.EspnLogoDto("https://a.espncdn.com/i/teamlogos/countries/500/isr.png"))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+
+            override suspend fun getMatchSummary(league: String, eventId: String, cacheControl: String?) =
+                com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse(
+                    rosters = listOf(
+                        com.ixeken.ulama.data.espn.model.EspnRosterTeamDto(
+                            homeAway = "home",
+                            team = EspnTeamDto(
+                                id = "461",
+                                name = "Israel",
+                                displayName = "Israel",
+                                shortDisplayName = "Israel",
+                                abbreviation = "ISR"
+                            )
+                        ),
+                        com.ixeken.ulama.data.espn.model.EspnRosterTeamDto(
+                            homeAway = "away",
+                            team = EspnTeamDto(
+                                id = "478",
+                                name = "France",
+                                displayName = "France",
+                                shortDisplayName = "France",
+                                abbreviation = "FRA"
+                            )
+                        )
+                    ),
+                    lastFiveGames = listOf(
+                        com.ixeken.ulama.data.espn.model.EspnLastFiveGamesDto(
+                            team = EspnTeamDto(id = "478", name = "France"),
+                            events = listOf(
+                                com.ixeken.ulama.data.espn.model.EspnFormEventDto(
+                                    id = "f1",
+                                    gameResult = "W",
+                                    score = "2-1",
+                                    opponent = EspnTeamDto(id = "461", name = "Israel", shortDisplayName = "Israel")
+                                )
+                            )
+                        )
+                    ),
+                    seasonseries = listOf(
+                        com.ixeken.ulama.data.espn.model.EspnSeasonSeriesDto(
+                            events = listOf(
+                                com.ixeken.ulama.data.espn.model.EspnSeasonSeriesEventDto(
+                                    id = "h2h1",
+                                    competitors = listOf(
+                                        com.ixeken.ulama.data.espn.model.EspnSeasonSeriesCompetitorDto(
+                                            homeAway = "home",
+                                            team = EspnTeamDto(id = "461", name = "Israel", displayName = "Israel")
+                                        ),
+                                        com.ixeken.ulama.data.espn.model.EspnSeasonSeriesCompetitorDto(
+                                            homeAway = "away",
+                                            team = EspnTeamDto(id = "478", name = "France", displayName = "France")
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+        }
+
+        val repo = MatchRepositoryImpl(maskedApi, Dispatchers.Unconfined)
+        val match = repo.getMatches(League.UEFA_NATIONS_LEAGUE, forceRefresh = true).getOrThrow().single()
+        assertEquals("----", match.homeTeam.name)
+        assertEquals("----", match.homeTeam.shortName)
+        assertEquals("---", match.homeTeam.abbreviation)
+        assertEquals(null, match.homeTeam.logoUrl)
+        org.junit.Assert.assertFalse(match.homeTeam.isPlaceholder)
+        assertEquals("France", match.awayTeam.name)
+
+        val standing = repo.getStandings(League.UEFA_NATIONS_LEAGUE, forceRefresh = true).getOrThrow().single()
+        assertEquals("----", standing.teamName)
+        assertEquals("----", standing.teamShortName)
+        assertEquals("---", standing.teamAbbreviation)
+        assertEquals(null, standing.logoUrl)
+
+        val detail = repo.getMatchDetail(League.UEFA_NATIONS_LEAGUE, "nations_1", forceRefresh = true).getOrThrow()
+        assertEquals("----", detail.homeLineup?.teamName)
+        assertEquals("----", detail.homeLineup?.shortName)
+        assertEquals("----", detail.awayRecentForm.single().opponentName)
+        assertEquals("----", detail.headToHead?.matches?.single()?.homeTeamName)
+        assertEquals("France", detail.headToHead?.matches?.single()?.awayTeamName)
+    }
 }
 
 

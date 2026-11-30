@@ -2746,6 +2746,18 @@ private fun AboutSettingsContent(
                         modifier = Modifier.animateListEntry(index = 8, key = "about_check_on_start")
                     )
                 }
+
+                Spacer(modifier = Modifier.height(UlamaTheme.spacing.large))
+
+                Text(
+                    text = stringResource(R.string.settings_about_palestine_support),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateListEntry(index = 9, key = "about_palestine_support")
+                )
             }
         }
     }

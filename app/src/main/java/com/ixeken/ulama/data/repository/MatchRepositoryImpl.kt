@@ -39,6 +39,7 @@ import com.ixeken.ulama.data.espn.model.EspnRosterTeamDto
 import com.ixeken.ulama.data.espn.model.EspnStandingsChildDto
 import com.ixeken.ulama.data.espn.model.EspnStandingsEntryDto
 import com.ixeken.ulama.data.espn.model.EspnSummaryScoringPlayDto
+import com.ixeken.ulama.data.espn.model.EspnTeamDto
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -616,35 +617,8 @@ class MatchRepositoryImpl(
         val awayLastFive = lastFiveGames.firstOrNull { it.team?.id == awayTeamId && awayTeamId.isNotBlank() }
             ?: lastFiveGames.getOrNull(1)
 
-        val homeRecentForm = homeLastFive?.events.orEmpty().mapNotNull { ev ->
-            val res = when (ev.gameResult?.uppercase()) {
-                "W" -> FormResult.WIN
-                "D" -> FormResult.DRAW
-                "L" -> FormResult.LOSS
-                else -> null
-            } ?: return@mapNotNull null
-            TeamFormMatch(
-                result = res,
-                score = ev.score,
-                opponentName = ev.opponent?.shortDisplayName ?: ev.opponent?.displayName,
-                dateUtc = ev.gameDate
-            )
-        }
-
-        val awayRecentForm = awayLastFive?.events.orEmpty().mapNotNull { ev ->
-            val res = when (ev.gameResult?.uppercase()) {
-                "W" -> FormResult.WIN
-                "D" -> FormResult.DRAW
-                "L" -> FormResult.LOSS
-                else -> null
-            } ?: return@mapNotNull null
-            TeamFormMatch(
-                result = res,
-                score = ev.score,
-                opponentName = ev.opponent?.shortDisplayName ?: ev.opponent?.displayName,
-                dateUtc = ev.gameDate
-            )
-        }
+        val homeRecentForm = homeLastFive?.events.orEmpty().mapNotNull { it.toTeamFormMatch() }
+        val awayRecentForm = awayLastFive?.events.orEmpty().mapNotNull { it.toTeamFormMatch() }
 
         // Mapeo de Historial H2H (seasonseries)
         val h2h = seasonseries.firstOrNull()?.let { series ->
@@ -677,8 +651,8 @@ class MatchRepositoryImpl(
                     dateUtc = ev.date,
                     homeScore = homeComp?.score,
                     awayScore = awayComp?.score,
-                    homeTeamName = homeComp?.team?.displayName ?: homeComp?.team?.name,
-                    awayTeamName = awayComp?.team?.displayName ?: awayComp?.team?.name
+                    homeTeamName = resolveSanitizedName(homeComp?.team, fallback = homeComp?.team?.displayName ?: homeComp?.team?.name),
+                    awayTeamName = resolveSanitizedName(awayComp?.team, fallback = awayComp?.team?.displayName ?: awayComp?.team?.name)
                 )
             }
 
@@ -1130,12 +1104,22 @@ class MatchRepositoryImpl(
         val benchList = rawBench.mapIndexed { index, p ->
             p.toLineupPlayer(index, goalCountsByAthleteId, assistCountsByAthleteId)
         }
-        val resolvedShortName = team.shortDisplayName?.takeIf { it.isNotBlank() }
-            ?: team.abbreviation?.takeIf { it.isNotBlank() }
-            ?: team.name
+        val isMasked = isMaskedNationalTeam(team.id, team.name, team.displayName, team.shortDisplayName)
+        val resolvedTeamName = if (isMasked) {
+            MASKED_TEAM_NAME
+        } else {
+            team.displayName.ifBlank { team.name }
+        }
+        val resolvedShortName = if (isMasked) {
+            MASKED_TEAM_NAME
+        } else {
+            team.shortDisplayName?.takeIf { it.isNotBlank() }
+                ?: team.abbreviation?.takeIf { it.isNotBlank() }
+                ?: team.name
+        }
         return TeamLineup(
             teamId = team.id,
-            teamName = team.displayName.ifBlank { team.name },
+            teamName = resolvedTeamName,
             shortName = resolvedShortName,
             formation = formation?.takeIf { it.isNotBlank() } ?: "4-4-2",
             teamColor = team.color,
@@ -1481,12 +1465,19 @@ class MatchRepositoryImpl(
         val extractedShootout = shootoutScore
             ?: linescores.firstOrNull { it.period == 5 }?.let { it.displayValue?.toIntOrNull() ?: it.value?.toInt() }
 
+        val isMasked = isMaskedNationalTeam(
+            teamId = id.ifBlank { team.id },
+            name = team.name,
+            displayName = team.displayName,
+            shortDisplayName = team.shortDisplayName
+        )
+
         return Team(
             id = id,
-            name = team.name.ifBlank { team.displayName },
-            shortName = team.shortDisplayName ?: team.name,
-            abbreviation = team.abbreviation ?: team.name.take(3).uppercase(),
-            logoUrl = team.logo,
+            name = if (isMasked) MASKED_TEAM_NAME else team.name.ifBlank { team.displayName },
+            shortName = if (isMasked) MASKED_TEAM_NAME else (team.shortDisplayName ?: team.name),
+            abbreviation = if (isMasked) MASKED_TEAM_ABBREVIATION else (team.abbreviation ?: team.name.take(3).uppercase()),
+            logoUrl = if (isMasked) null else team.logo,
             isHome = isHome,
             score = score?.toIntOrNull(),
             isWinner = winner,
@@ -1544,12 +1535,19 @@ class MatchRepositoryImpl(
             return null
         }
 
+        val isMasked = isMaskedNationalTeam(
+            teamId = team.id,
+            name = team.name,
+            displayName = team.displayName,
+            shortDisplayName = team.shortDisplayName
+        )
+
         return StandingEntry(
             rank = rank,
-            teamName = resolvedTeamName,
-            teamShortName = team.shortDisplayName ?: resolvedTeamName,
-            teamAbbreviation = team.abbreviation ?: resolvedTeamName.take(3).uppercase(),
-            logoUrl = team.logos.firstOrNull()?.href,
+            teamName = if (isMasked) MASKED_TEAM_NAME else resolvedTeamName,
+            teamShortName = if (isMasked) MASKED_TEAM_NAME else (team.shortDisplayName ?: resolvedTeamName),
+            teamAbbreviation = if (isMasked) MASKED_TEAM_ABBREVIATION else (team.abbreviation ?: resolvedTeamName.take(3).uppercase()),
+            logoUrl = if (isMasked) null else team.logos.firstOrNull()?.href,
             gamesPlayed = gamesPlayed,
             wins = wins,
             draws = draws,
@@ -1562,7 +1560,52 @@ class MatchRepositoryImpl(
         )
     }
 
+    private fun com.ixeken.ulama.data.espn.model.EspnFormEventDto.toTeamFormMatch(): TeamFormMatch? {
+        val res = when (gameResult?.uppercase()) {
+            "W" -> FormResult.WIN
+            "D" -> FormResult.DRAW
+            "L" -> FormResult.LOSS
+            else -> return null
+        }
+        return TeamFormMatch(
+            result = res,
+            score = score,
+            opponentName = resolveSanitizedName(opponent, fallback = opponent?.shortDisplayName ?: opponent?.displayName),
+            dateUtc = gameDate
+        )
+    }
+
+    private fun resolveSanitizedName(team: EspnTeamDto?, fallback: String?): String? {
+        if (team == null) return fallback
+        return if (isMaskedNationalTeam(team.id, team.name, team.displayName, team.shortDisplayName)) {
+            MASKED_TEAM_NAME
+        } else {
+            fallback
+        }
+    }
+
     companion object {
+        private const val MASKED_TEAM_NAME = "----"
+        private const val MASKED_TEAM_ABBREVIATION = "---"
+        private val MASKED_NATIONAL_TEAM_IDS = setOf("461")
+
+        /**
+         * Determina si un equipo corresponde a la seleccion nacional enmascarada por ID o nombre en ESPN
+         * para ocultar bandera y denominacion conservando el partido y el fallback geometrico.
+         */
+        internal fun isMaskedNationalTeam(
+            teamId: String?,
+            name: String?,
+            displayName: String? = null,
+            shortDisplayName: String? = null
+        ): Boolean {
+            if (!teamId.isNullOrBlank() && teamId in MASKED_NATIONAL_TEAM_IDS) return true
+            return listOf(name, displayName, shortDisplayName).any { raw ->
+                val value = raw?.trim().orEmpty()
+                value.equals("Israel", ignoreCase = true) || value.startsWith("Israel ", ignoreCase = true)
+            }
+        }
+
         private const val STANDINGS_DEDUP_WINDOW_MS = 5_000L
         private const val PAST_DATE_CACHE_TTL_MS = 24 * 3600 * 1000L
         private val YEAR_MONTH_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMM")

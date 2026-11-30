@@ -382,6 +382,7 @@
     <string name="settings_about_third_party_oss_title">Bibliotecas de código abierto</string>
     <string name="settings_about_third_party_oss_desc">Desarrollada con Jetpack Compose, Kotlin Coroutines, Coil 3, Retrofit, OkHttp y Material 3 Expressive bajo licencias libres y permisivas (Apache 2.0 y MIT).</string>
     <string name="settings_about_repository_title">Ver repositorio</string>
+    <string name="settings_about_palestine_support">Este proyecto apoya a Palestina 🇵🇸</string>
     <string name="cd_close_sheet">Cerrar hoja modal</string>
 
     <!-- Actualizaciones del Sistema: Diálogos y hojas modales de comprobación de versiones en GitHub -->

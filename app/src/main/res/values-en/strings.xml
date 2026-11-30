@@ -382,6 +382,7 @@
     <string name="settings_about_third_party_oss_title">Open source libraries</string>
     <string name="settings_about_third_party_oss_desc">Built with Jetpack Compose, Kotlin Coroutines, Coil 3, Retrofit, OkHttp, and Material 3 Expressive under permissive open source licenses (Apache 2.0 and MIT).</string>
     <string name="settings_about_repository_title">View repository</string>
+    <string name="settings_about_palestine_support">This project supports Palestine 🇵🇸</string>
     <string name="cd_close_sheet">Close modal sheet</string>
 
     <!-- System Updates: Dialogs and modal sheets for GitHub version checks -->
