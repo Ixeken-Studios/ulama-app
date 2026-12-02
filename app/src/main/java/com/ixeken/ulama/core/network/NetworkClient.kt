@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 object NetworkClient {
 
-    private const val BASE_URL = "https://site.api.espn.com/apis/"
+    private const val BASE_URL = "https://site.web.api.espn.com/apis/"
     private const val CACHE_SIZE = 10L * 1024 * 1024 // 10 Megabytes
 
     private val json = Json {
@@ -43,7 +43,7 @@ object NetworkClient {
     private fun createOkHttpClient(context: Context): OkHttpClient {
         val cacheDirectory = File(context.cacheDir, "espn_http_cache")
         val diskCache = Cache(cacheDirectory, CACHE_SIZE)
-        // Elevamos el limite por host sobre HTTP/2 para evitar encolamientos hacia site.api.espn.com
+        // Elevamos el limite por host sobre HTTP/2 para evitar encolamientos hacia la API de ESPN
         val dispatcher = Dispatcher().apply {
             maxRequestsPerHost = 12
         }
@@ -52,6 +52,7 @@ object NetworkClient {
             .dispatcher(dispatcher)
             .fastFallback(true)
             .cache(diskCache)
+            .addInterceptor(EspnHostFallbackInterceptor())
             .addInterceptor(CacheInterceptor(context.applicationContext))
             .addNetworkInterceptor(ResponseCacheInterceptor())
             .connectTimeout(10, TimeUnit.SECONDS)
@@ -65,7 +66,9 @@ object NetworkClient {
      */
     fun prewarm(context: Context) {
         createEspnApiService(context)
-        runCatching { InetAddress.getAllByName("site.api.espn.com") }
+        EspnHostFallbackInterceptor.ESPN_HOSTS.forEach { host ->
+            runCatching { InetAddress.getAllByName(host) }
+        }
     }
 
     fun createEspnApiService(context: Context): EspnApiService {

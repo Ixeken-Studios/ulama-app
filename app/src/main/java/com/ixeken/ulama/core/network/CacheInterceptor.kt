@@ -60,6 +60,7 @@ class ResponseCacheInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
+        if (!response.isSuccessful) return response
         val path = request.url.encodedPath
         val cacheControlHeader = when {
             path.contains("/standings") -> "public, max-age=900, stale-while-revalidate=3600"
