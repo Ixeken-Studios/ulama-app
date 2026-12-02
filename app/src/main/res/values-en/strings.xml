@@ -273,7 +273,7 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_section_privacy_desc">Zero telemetry and on-device network use</string>
     <string name="settings_section_about">About app</string>
-    <string name="settings_section_about_desc">Version 2.2.1 · MIT License</string>
+    <string name="settings_section_about_desc">Version 2.2.2 · MIT License</string>
     <string name="settings_data_saver_title">Data saver mode</string>
     <string name="settings_data_saver_on_desc">Active · Shows only cached crests without downloading new images</string>
     <string name="settings_data_saver_off_desc">Skip downloading uncached crests on mobile networks</string>
@@ -364,7 +364,7 @@
     <string name="settings_about_privacy_espn_desc">Requests travel directly from your phone to public ESPN APIs. Only standard HTTP technical data required for connection is sent, without linking any personal identity or location.</string>
 
     <!-- Settings - About App & Legal: Versioning, brand backstory, credits, and MIT license -->
-    <string name="settings_about_version_label">v2.2.1</string>
+    <string name="settings_about_version_label">v2.2.2</string>
     <string name="settings_about_brand_description">The name evokes ulama, the ancient Mesoamerican ballgame</string>
     <string name="settings_about_creator_label">Created by</string>
     <string name="settings_about_creator_name">ixeken studios</string>
@@ -391,7 +391,9 @@
     <string name="settings_about_check_on_start_desc">Automatically check for updates when launching the app</string>
     <string name="settings_about_changelog_title">Changelog</string>
     <string name="settings_about_changelog_sheet_title">What\'s new</string>
-    <string name="settings_about_changelog_sheet_subtitle">Version 2.2.1 · Features and improvements</string>
+    <string name="settings_about_changelog_sheet_subtitle">Version 2.2.2 · Features and improvements</string>
+    <string name="settings_about_changelog_fallback_title">API failure fallbacks</string>
+    <string name="settings_about_changelog_fallback_desc">Added automatic fallbacks between servers when an API fails or blocks requests, keeping live scores running smoothly.</string>
     <string name="settings_about_changelog_leagues_title">New leagues and tournaments</string>
     <string name="settings_about_changelog_leagues_desc">14 new competitions across all five continents including women\'s football, Brasileirão, MLS, Libertadores, Europa League, Liga F, and leagues from Asia, Africa, and Oceania.</string>
     <string name="settings_about_changelog_perf_title">Performance optimizations</string>
@@ -423,8 +425,8 @@
     <string name="sheet_update_available_notes_label">Release notes</string>
     <string name="sheet_update_available_download">Download update</string>
     <string name="sheet_update_available_later">Later</string>
-    <string name="sheet_whats_new_title">What\'s new in Ulama 2.2.1</string>
-    <string name="sheet_whats_new_subtitle">New competitions and performance improvements</string>
+    <string name="sheet_whats_new_title">What\'s new in Ulama 2.2.2</string>
+    <string name="sheet_whats_new_subtitle">Connection fallbacks, competitions, and performance</string>
     <string name="sheet_whats_new_action_explore">Start exploring</string>
 
     <!-- Welcome Guide: Interactive three-step walkthrough for first app launch -->

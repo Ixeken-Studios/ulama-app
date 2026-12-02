@@ -273,7 +273,7 @@
     <string name="settings_section_privacy">Privacidad</string>
     <string name="settings_section_privacy_desc">Cero telemetría y uso de red on-device</string>
     <string name="settings_section_about">Información de la app</string>
-    <string name="settings_section_about_desc">Versión 2.2.1 · Licencia MIT</string>
+    <string name="settings_section_about_desc">Versión 2.2.2 · Licencia MIT</string>
     <string name="settings_data_saver_title">Modo de ahorro de datos</string>
     <string name="settings_data_saver_on_desc">Activo · Solo muestra escudos ya guardados en caché sin descargar imágenes</string>
     <string name="settings_data_saver_off_desc">Evita descargar escudos nuevos en redes móviles usando solo los guardados en caché</string>
@@ -364,7 +364,7 @@
     <string name="settings_about_privacy_espn_desc">Las consultas viajan directamente desde tu teléfono a las APIs públicas de ESPN. Solo se transmiten los datos técnicos estándares del protocolo HTTP requeridos para establecer la conexión, sin vincular ninguna identidad personal ni ubicación.</string>
 
     <!-- Ajustes - Información de la App y Legal: Versión, marca mesoamericana, créditos de autor y licencia MIT -->
-    <string name="settings_about_version_label">v2.2.1</string>
+    <string name="settings_about_version_label">v2.2.2</string>
     <string name="settings_about_brand_description">El nombre evoca al ulama, el antiguo juego de pelota mesoamericano</string>
     <string name="settings_about_creator_label">Creado por</string>
     <string name="settings_about_creator_name">ixeken studios</string>
@@ -391,7 +391,9 @@
     <string name="settings_about_check_on_start_desc">Buscar actualizaciones automáticamente al abrir la app</string>
     <string name="settings_about_changelog_title">Historial de cambios</string>
     <string name="settings_about_changelog_sheet_title">Novedades de la versión</string>
-    <string name="settings_about_changelog_sheet_subtitle">Versión 2.2.1 · Novedades y mejoras</string>
+    <string name="settings_about_changelog_sheet_subtitle">Versión 2.2.2 · Novedades y mejoras</string>
+    <string name="settings_about_changelog_fallback_title">Respaldo ante fallos de API</string>
+    <string name="settings_about_changelog_fallback_desc">Se añadieron fallbacks automáticos entre servidores cuando una API falla o bloquea peticiones, manteniendo los marcadores activos sin cortes.</string>
     <string name="settings_about_changelog_leagues_title">Nuevas ligas y torneos</string>
     <string name="settings_about_changelog_leagues_desc">14 competiciones nuevas en los cinco continentes incluyendo fútbol femenino, Brasileirão, MLS, Libertadores, Europa League, Liga F, ligas de Asia, África y Oceanía.</string>
     <string name="settings_about_changelog_perf_title">Optimizaciones de rendimiento</string>
@@ -423,8 +425,8 @@
     <string name="sheet_update_available_notes_label">Notas de la versión</string>
     <string name="sheet_update_available_download">Descargar actualización</string>
     <string name="sheet_update_available_later">Más tarde</string>
-    <string name="sheet_whats_new_title">Novedades de Ulama 2.2.1</string>
-    <string name="sheet_whats_new_subtitle">Nuevas competiciones y mejoras de rendimiento</string>
+    <string name="sheet_whats_new_title">Novedades de Ulama 2.2.2</string>
+    <string name="sheet_whats_new_subtitle">Respaldo de conexión, competiciones y rendimiento</string>
     <string name="sheet_whats_new_action_explore">Comenzar a explorar</string>
 
     <!-- Guía de Bienvenida: Walkthrough interactivo de tres pasos para el primer arranque -->

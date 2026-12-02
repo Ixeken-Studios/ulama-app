@@ -44,6 +44,7 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  * para evitar desincronizaciones al actualizar versiones.
  */
 internal val changelogFeatureEntries: List<Triple<Int, Int, Int>> = listOf(
+    Triple(R.string.settings_about_changelog_fallback_title, R.string.settings_about_changelog_fallback_desc, R.drawable.ic_security),
     Triple(R.string.settings_about_changelog_leagues_title, R.string.settings_about_changelog_leagues_desc, R.drawable.ic_public),
     Triple(R.string.settings_about_changelog_perf_title, R.string.settings_about_changelog_perf_desc, R.drawable.ic_update)
 )
@@ -146,7 +147,7 @@ fun WhatsNewBottomSheet(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.large))
 
-                // Lista segmentada conectada con las novedades de la version 2.2.1
+                // Lista segmentada conectada con las novedades de la version 2.2.2
                 Column(
                     verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.connectedCardSpacing),
                     modifier = Modifier.fillMaxWidth()
