@@ -394,6 +394,8 @@
     <string name="settings_about_changelog_sheet_subtitle">Versión 2.2.2 · Novedades y mejoras</string>
     <string name="settings_about_changelog_fallback_title">Respaldo ante fallos de API</string>
     <string name="settings_about_changelog_fallback_desc">Se añadieron fallbacks automáticos entre servidores cuando una API falla o bloquea peticiones, manteniendo los marcadores activos sin cortes.</string>
+    <string name="settings_about_changelog_ui_title">Arreglos de interfaz</string>
+    <string name="settings_about_changelog_ui_desc">Espaciado horizontal mejorado entre los filtros de tiempo al deslizar entre Pasados, Hoy y Próximos en la pantalla principal.</string>
     <string name="settings_about_changelog_leagues_title">Nuevas ligas y torneos</string>
     <string name="settings_about_changelog_leagues_desc">14 competiciones nuevas en los cinco continentes incluyendo fútbol femenino, Brasileirão, MLS, Libertadores, Europa League, Liga F, ligas de Asia, África y Oceanía.</string>
     <string name="settings_about_changelog_perf_title">Optimizaciones de rendimiento</string>

@@ -45,6 +45,7 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  */
 internal val changelogFeatureEntries: List<Triple<Int, Int, Int>> = listOf(
     Triple(R.string.settings_about_changelog_fallback_title, R.string.settings_about_changelog_fallback_desc, R.drawable.ic_security),
+    Triple(R.string.settings_about_changelog_ui_title, R.string.settings_about_changelog_ui_desc, R.drawable.ic_palette),
     Triple(R.string.settings_about_changelog_leagues_title, R.string.settings_about_changelog_leagues_desc, R.drawable.ic_public),
     Triple(R.string.settings_about_changelog_perf_title, R.string.settings_about_changelog_perf_desc, R.drawable.ic_update)
 )

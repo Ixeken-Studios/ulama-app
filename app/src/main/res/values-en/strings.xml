@@ -394,6 +394,8 @@
     <string name="settings_about_changelog_sheet_subtitle">Version 2.2.2 · Features and improvements</string>
     <string name="settings_about_changelog_fallback_title">API failure fallbacks</string>
     <string name="settings_about_changelog_fallback_desc">Added automatic fallbacks between servers when an API fails or blocks requests, keeping live scores running smoothly.</string>
+    <string name="settings_about_changelog_ui_title">UI improvements</string>
+    <string name="settings_about_changelog_ui_desc">Improved horizontal spacing between temporal filter pages when swiping across Past, Today, and Upcoming.</string>
     <string name="settings_about_changelog_leagues_title">New leagues and tournaments</string>
     <string name="settings_about_changelog_leagues_desc">14 new competitions across all five continents including women\'s football, Brasileirão, MLS, Libertadores, Europa League, Liga F, and leagues from Asia, Africa, and Oceania.</string>
     <string name="settings_about_changelog_perf_title">Performance optimizations</string>

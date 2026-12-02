@@ -454,7 +454,6 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(top = innerPadding.calculateTopPadding())
-                                .padding(horizontal = horizontalMargin)
                                 .padding(top = UlamaTheme.spacing.screenVertical)
                         ) {
                             TemporalFilterTabs(
@@ -468,7 +467,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     viewModel.selectFilter(filter)
                                 },
-                                modifier = Modifier.widthIn(max = UlamaTheme.dimensions.maxContentWidth)
+                                modifier = Modifier
+                                    .padding(horizontal = horizontalMargin)
+                                    .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
                             )
 
                             Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
@@ -492,7 +493,7 @@ class MainActivity : ComponentActivity() {
                                 label = "MainLeagueContentTransition",
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
+                                    .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
                             ) { currentLeague ->
                                 if (uiState.isLoading || currentLeague != uiState.selectedLeague) {
                                     Box(
@@ -529,6 +530,7 @@ class MainActivity : ComponentActivity() {
                                                 pageFilter = pageFilter,
                                                 matches = pageMatches,
                                                 uiState = uiState,
+                                                horizontalContentPadding = horizontalMargin,
                                                 bottomContentPadding = innerPadding.calculateBottomPadding(),
                                                 onMatchClick = viewModel::selectMatch,
                                                 onManageFavorites = { openCompetitions(League.FAVORITES) },
@@ -629,6 +631,7 @@ private fun MatchesLeaguePageContent(
     pageFilter: TemporalFilter,
     matches: List<Match>,
     uiState: MatchesUiState,
+    horizontalContentPadding: Dp,
     bottomContentPadding: Dp,
     onMatchClick: (Match) -> Unit,
     onManageFavorites: () -> Unit,
@@ -660,6 +663,8 @@ private fun MatchesLeaguePageContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
         contentPadding = PaddingValues(
+            start = horizontalContentPadding,
+            end = horizontalContentPadding,
             top = UlamaTheme.spacing.listTopPadding,
             bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
         )
