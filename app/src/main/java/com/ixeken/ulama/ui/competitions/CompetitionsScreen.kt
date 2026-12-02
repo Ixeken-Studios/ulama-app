@@ -111,6 +111,7 @@ import com.ixeken.ulama.core.model.LeagueRegion
 import com.ixeken.ulama.core.model.StandingEntry
 import com.ixeken.ulama.ui.components.LeagueCrestImage
 import com.ixeken.ulama.ui.components.TeamCrestImage
+import com.ixeken.ulama.ui.components.animateListEntry
 import com.ixeken.ulama.ui.components.bounceClick
 import com.ixeken.ulama.ui.components.iconPop
 import com.ixeken.ulama.ui.components.rememberMorphingSegmentShape
@@ -901,6 +902,7 @@ private fun SegmentedLeagueGroup(
                 openTeamsDescription = stringResource(R.string.cd_open_teams, leagueName),
                 onToggleMyLeague = { onToggleMyLeague(league.code) },
                 toggleMyLeagueDescription = stringResource(R.string.cd_toggle_my_league, leagueName),
+                modifier = Modifier.animateListEntry(index = index, key = league.code),
                 leadingContent = {
                     LeagueCrestImage(
                         logoUrl = league.getLogoUrl(isDark),
@@ -1565,7 +1567,8 @@ private fun SearchOverlayResults(
             }
             items(
                 count = matchingLeagues.size,
-                key = { idx -> "search_league_${matchingLeagues[idx].code}" }
+                key = { idx -> "search_league_${matchingLeagues[idx].code}" },
+                contentType = { "search_league_row" }
             ) { index ->
                 val league = matchingLeagues[index]
                 val isInMyLeagues = league.code in myLeagueCodes
@@ -1582,6 +1585,7 @@ private fun SearchOverlayResults(
                     openTeamsDescription = stringResource(R.string.cd_open_teams, leagueName),
                     onToggleMyLeague = { onToggleMyLeague(league.code) },
                     toggleMyLeagueDescription = stringResource(R.string.cd_toggle_my_league, leagueName),
+                    modifier = Modifier.animateListEntry(index = index, key = league.code),
                     leadingContent = {
                         LeagueCrestImage(
                             logoUrl = league.getLogoUrl(isDark),
