@@ -1,10 +1,8 @@
 package com.ixeken.ulama.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,6 +213,14 @@ private fun MatchRow(
                 )
             }
 
+            MatchSeriesPillsRow(
+                match = match,
+                useFullLabels = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = UlamaTheme.spacing.small)
+            )
+
             // Fila Inferior: Sede del encuentro centrada horizontalmente
             val venue = match.venueName
             if (!venue.isNullOrBlank()) {
@@ -338,54 +344,6 @@ private fun ScoreCenter(
                     )
                 }
 
-                // Pildora de penales en vivo si existen aciertos registrados
-                val liveHomeShootout = match.homeTeam.shootoutScore
-                val liveAwayShootout = match.awayTeam.shootoutScore
-                if (match.status.isShootout && liveHomeShootout != null && liveAwayShootout != null) {
-                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        modifier = Modifier.clip(CircleShape)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.match_status_penalties_score_format,
-                                liveHomeShootout,
-                                liveAwayShootout
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                // Pildora semantica de marcador global acumulado en eliminatorias
-                if (match.isAggregateActive) {
-                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                        modifier = Modifier.clip(CircleShape)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.match_aggregate_pill,
-                                match.aggregateHomeScore ?: 0,
-                                match.aggregateAwayScore ?: 0
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
                 val liveClockText = when {
                     match.isHalftime -> stringResource(id = R.string.match_status_halftime)
@@ -437,55 +395,7 @@ private fun ScoreCenter(
                     )
                 }
 
-                // Subtitulo dedicado con pildora semantica para penales bajo el marcador
-                val homeShootout = match.homeTeam.shootoutScore
-                val awayShootout = match.awayTeam.shootoutScore
-                val showShootoutPill = homeShootout != null && awayShootout != null
-
-                if (showShootoutPill) {
-                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        modifier = Modifier.clip(CircleShape)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.match_status_penalties_score_format,
-                                homeShootout,
-                                awayShootout
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                // Pildora semantica de marcador global acumulado en eliminatorias
-                if (match.isAggregateActive) {
-                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                        modifier = Modifier.clip(CircleShape)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.match_aggregate_pill,
-                                match.aggregateHomeScore ?: 0,
-                                match.aggregateAwayScore ?: 0
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
+                val showShootoutPill = match.homeTeam.shootoutScore != null && match.awayTeam.shootoutScore != null
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
                 val finishedStatusText = when {
@@ -525,29 +435,6 @@ private fun ScoreCenter(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-
-                // En partidos de vuelta programados, mostrar el marcador global previo si existe
-                if (match.isAggregateActive) {
-                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                        modifier = Modifier.clip(CircleShape)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.match_aggregate_pill,
-                                match.aggregateHomeScore ?: 0,
-                                match.aggregateAwayScore ?: 0
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
 
                 val dateText = remember(match.dateUtc) {
                     DateTimeUtils.formatMatchDate(context, match.dateUtc)

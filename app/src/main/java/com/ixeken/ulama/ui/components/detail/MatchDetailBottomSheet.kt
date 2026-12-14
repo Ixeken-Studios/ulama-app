@@ -429,14 +429,30 @@ private fun MatchStatsTabContent(
     awayColor: Color
 ) {
     val showMatchLeaders = match.isFinished && matchDetail?.leaders?.isNotEmpty() == true
+    val shootoutSummary = matchDetail?.shootout
+
+    if (shootoutSummary != null) {
+        MatchShootoutCard(
+            shootout = shootoutSummary,
+            match = match,
+            homeColor = homeColor,
+            awayColor = awayColor,
+            modifier = Modifier.animateListEntry(index = 2, key = "${match.id}_stats_shootout")
+        )
+        Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+    }
+
     if (matchDetail != null && matchDetail.stats.isNotEmpty()) {
         MatchStatsView(
             stats = matchDetail.stats,
             homeColor = homeColor,
             awayColor = awayColor,
-            modifier = Modifier.animateListEntry(index = 2, key = "${match.id}_stats")
+            modifier = Modifier.animateListEntry(
+                index = if (shootoutSummary != null) 3 else 2,
+                key = "${match.id}_stats"
+            )
         )
-    } else if (matchDetail == null || (matchDetail.headToHead == null && !showMatchLeaders)) {
+    } else if (matchDetail == null || (matchDetail.headToHead == null && !showMatchLeaders && shootoutSummary == null)) {
         Text(
             text = stringResource(R.string.stats_not_available),
             style = MaterialTheme.typography.bodyMedium,
@@ -512,15 +528,31 @@ private fun MatchEventsTabContent(
     homeColor: Color,
     awayColor: Color
 ) {
-    if (matchDetail != null && matchDetail.timelineEvents.isNotEmpty()) {
-        MatchTimelineCard(
-            events = matchDetail.timelineEvents,
-            matchId = match.id,
-            homeTeam = match.homeTeam,
-            awayTeam = match.awayTeam,
-            homeColor = homeColor,
-            awayColor = awayColor
-        )
+    val shootoutSummary = matchDetail?.shootout
+    val hasEvents = matchDetail != null && matchDetail.timelineEvents.isNotEmpty()
+    if (shootoutSummary != null || hasEvents) {
+        if (shootoutSummary != null) {
+            MatchShootoutCard(
+                shootout = shootoutSummary,
+                match = match,
+                homeColor = homeColor,
+                awayColor = awayColor,
+                modifier = Modifier.animateListEntry(index = 2, key = "${match.id}_events_shootout")
+            )
+            if (hasEvents) {
+                Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+            }
+        }
+        if (hasEvents) {
+            MatchTimelineCard(
+                events = matchDetail.timelineEvents,
+                matchId = match.id,
+                homeTeam = match.homeTeam,
+                awayTeam = match.awayTeam,
+                homeColor = homeColor,
+                awayColor = awayColor
+            )
+        }
     } else {
         Text(
             text = stringResource(R.string.events_not_available),

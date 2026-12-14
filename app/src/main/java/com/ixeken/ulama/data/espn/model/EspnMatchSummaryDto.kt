@@ -20,7 +20,8 @@ data class EspnMatchSummaryResponse(
     val gameInfo: EspnGameInfoDto? = null,
     val lastFiveGames: List<EspnLastFiveGamesDto> = emptyList(),
     val seasonseries: List<EspnSeasonSeriesDto> = emptyList(),
-    val leaders: List<EspnTeamLeadersDto> = emptyList()
+    val leaders: List<EspnTeamLeadersDto> = emptyList(),
+    val shootout: List<EspnShootoutTeamDto> = emptyList()
 )
 
 @Serializable
@@ -286,4 +287,23 @@ data class EspnLeaderEntryDto(
     val displayValue: String = "",
     val athlete: EspnAthleteDto? = null,
     val summary: String? = null
+)
+
+/**
+ * Tanda de penales oficial reportada por ESPN en /summary con secuencia ordenada de cobros por club.
+ */
+@Serializable
+data class EspnShootoutTeamDto(
+    val id: String = "",
+    val team: String = "",
+    val shots: List<EspnShootoutShotDto> = emptyList()
+)
+
+@Serializable
+data class EspnShootoutShotDto(
+    val id: String = "",
+    val playerId: String? = null,
+    val player: String = "",
+    val shotNumber: Int = 0,
+    val didScore: Boolean = false
 )

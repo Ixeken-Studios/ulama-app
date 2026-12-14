@@ -45,6 +45,7 @@ data class MatchDetail(
     val headToHead: HeadToHeadSummary? = null,
     val leaders: List<MatchLeaderCategory> = emptyList(),
     val timelineEvents: List<MatchTimelineEvent> = emptyList(),
+    val shootout: ShootoutSummary? = null,
     val isCompleted: Boolean = false
 )
 
@@ -265,4 +266,23 @@ data class MatchTimelineEvent(
     val isHomeTeam: Boolean,
     val primaryPlayerName: String,
     val secondaryPlayerName: String? = null
+)
+
+/**
+ * Cobro individual dentro de una tanda de penales en su orden oficial de ejecucion.
+ */
+@Immutable
+data class ShootoutKick(
+    val shotNumber: Int,
+    val playerName: String,
+    val didScore: Boolean
+)
+
+/**
+ * Resumen ordenado de la tanda de penales por equipo para el modal de detalle.
+ */
+@Immutable
+data class ShootoutSummary(
+    val homeKicks: List<ShootoutKick> = emptyList(),
+    val awayKicks: List<ShootoutKick> = emptyList()
 )

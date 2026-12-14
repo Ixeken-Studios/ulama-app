@@ -3170,7 +3170,7 @@ private fun AboutFeatureItemCard(
 }
 
 /**
- * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.2.2.
+ * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.3.0.
  */
 @Composable
 private fun ChangelogBottomSheet(

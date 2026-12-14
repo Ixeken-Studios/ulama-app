@@ -20,6 +20,8 @@ import com.ixeken.ulama.core.model.MatchStatComparison
 import com.ixeken.ulama.core.model.MatchState
 import com.ixeken.ulama.core.model.MatchStatus
 import com.ixeken.ulama.core.model.MatchTimelineEvent
+import com.ixeken.ulama.core.model.ShootoutKick
+import com.ixeken.ulama.core.model.ShootoutSummary
 import com.ixeken.ulama.core.model.StandingEntry
 import com.ixeken.ulama.core.model.TableCutoff
 import com.ixeken.ulama.core.model.TableZoneType
@@ -36,6 +38,7 @@ import com.ixeken.ulama.data.espn.model.EspnLeaderEntryDto
 import com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse
 import com.ixeken.ulama.data.espn.model.EspnRosterPlayerItemDto
 import com.ixeken.ulama.data.espn.model.EspnRosterTeamDto
+import com.ixeken.ulama.data.espn.model.EspnShootoutTeamDto
 import com.ixeken.ulama.data.espn.model.EspnStandingsChildDto
 import com.ixeken.ulama.data.espn.model.EspnStandingsEntryDto
 import com.ixeken.ulama.data.espn.model.EspnSummaryScoringPlayDto
@@ -730,6 +733,12 @@ class MatchRepositoryImpl(
             homeRoster = homeRoster,
             awayRoster = awayRoster
         )
+        val shootoutSummary = extractShootoutSummary(
+            shootoutTeams = shootout,
+            keyEvents = keyEvents,
+            homeTeamId = homeTeamId,
+            awayTeamId = awayTeamId
+        )
 
         return MatchDetail(
             matchId = matchId,
@@ -751,8 +760,66 @@ class MatchRepositoryImpl(
             headToHead = h2h,
             leaders = matchLeaders,
             timelineEvents = timelineEvents,
+            shootout = shootoutSummary,
             isCompleted = isCompleted
         )
+    }
+
+    /**
+     * Extrae la secuencia ordenada de cobros en tanda de penales desde el nodo dedicado de ESPN,
+     * usando los eventos marcados con shootout como respaldo si la lista principal llega vacia.
+     */
+    private fun extractShootoutSummary(
+        shootoutTeams: List<EspnShootoutTeamDto>,
+        keyEvents: List<EspnSummaryScoringPlayDto>,
+        homeTeamId: String,
+        awayTeamId: String
+    ): ShootoutSummary? {
+        if (shootoutTeams.isNotEmpty()) {
+            val homeDto = shootoutTeams.firstOrNull { it.id == homeTeamId && homeTeamId.isNotBlank() }
+                ?: shootoutTeams.getOrNull(0)
+            val awayDto = shootoutTeams.firstOrNull { it.id == awayTeamId && awayTeamId.isNotBlank() }
+                ?: shootoutTeams.getOrNull(1)
+
+            fun List<com.ixeken.ulama.data.espn.model.EspnShootoutShotDto>.toKicks(): List<ShootoutKick> {
+                return sortedBy { it.shotNumber }
+                    .mapIndexed { idx, shot ->
+                        ShootoutKick(
+                            shotNumber = shot.shotNumber.takeIf { it > 0 } ?: (idx + 1),
+                            playerName = shot.player.trim(),
+                            didScore = shot.didScore
+                        )
+                    }
+            }
+
+            val homeKicks = homeDto?.shots.orEmpty().toKicks()
+            val awayKicks = awayDto?.shots.orEmpty().toKicks()
+            if (homeKicks.isNotEmpty() || awayKicks.isNotEmpty()) {
+                return ShootoutSummary(homeKicks = homeKicks, awayKicks = awayKicks)
+            }
+        }
+
+        val fallbackPlays = keyEvents.filter { it.shootout }
+        if (fallbackPlays.isEmpty()) return null
+
+        val homeKicks = mutableListOf<ShootoutKick>()
+        val awayKicks = mutableListOf<ShootoutKick>()
+        fallbackPlays.forEach { play ->
+            val teamId = play.team?.id.orEmpty()
+            val playerName = resolveScorerName(play)
+            val scored = isGoalPlay(play)
+            when {
+                teamId.isNotBlank() && teamId == homeTeamId ->
+                    homeKicks.add(ShootoutKick(homeKicks.size + 1, playerName, scored))
+                teamId.isNotBlank() && teamId == awayTeamId ->
+                    awayKicks.add(ShootoutKick(awayKicks.size + 1, playerName, scored))
+            }
+        }
+        return if (homeKicks.isNotEmpty() || awayKicks.isNotEmpty()) {
+            ShootoutSummary(homeKicks = homeKicks, awayKicks = awayKicks)
+        } else {
+            null
+        }
     }
 
     /**
@@ -965,7 +1032,7 @@ class MatchRepositoryImpl(
     ): List<GoalScorer> {
         if (teamId.isBlank() || plays.isEmpty()) return emptyList()
         val goalPlays = plays.filter { play ->
-            play.team?.id == teamId && isGoalPlay(play)
+            !play.shootout && play.team?.id == teamId && isGoalPlay(play)
         }
         if (goalPlays.isEmpty()) return emptyList()
 
@@ -1462,7 +1529,7 @@ class MatchRepositoryImpl(
         val totalRecord = records.firstOrNull { it.type == "total" }?.summary
             ?: records.firstOrNull()?.summary
 
-        val extractedShootout = shootoutScore
+        val extractedShootout = shootoutScore?.toInt()
             ?: linescores.firstOrNull { it.period == 5 }?.let { it.displayValue?.toIntOrNull() ?: it.value?.toInt() }
 
         val isMasked = isMaskedNationalTeam(

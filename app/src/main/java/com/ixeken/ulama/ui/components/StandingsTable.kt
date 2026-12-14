@@ -2,7 +2,6 @@ package com.ixeken.ulama.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,13 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.CutoffLineStyle
 import com.ixeken.ulama.core.model.League
@@ -160,9 +159,13 @@ fun StandingsTable(
             }
 
             // Filas de clasificacion con delimitacion modular de zonas
+            var previousWasHighlightedWithoutCutoff = false
             standings.forEach { entry ->
                 val isHighlighted = remember(entry.teamId, normalizedHighlights) {
                     isTeamHighlighted(entry, normalizedHighlights)
+                }
+                if (isHighlighted && previousWasHighlightedWithoutCutoff) {
+                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.matrixGap))
                 }
                 StandingRow(
                     entry = entry,
@@ -171,6 +174,7 @@ fun StandingsTable(
                 )
 
                 val matchingCutoff = cutoffsByRank[entry.rank]
+                previousWasHighlightedWithoutCutoff = isHighlighted && matchingCutoff == null
                 if (matchingCutoff != null) {
                     val dividerColor = when (matchingCutoff.zoneType) {
                         TableZoneType.RELEGATION -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
@@ -247,8 +251,9 @@ fun StandingsTable(
 
 /**
  * Fila individual con la posicion, escudo, nombre y estadisticas de un equipo.
- * Si el club coincide con los participantes del partido activo, se resalta visualmente
- * mediante un fondo primaryContainer suave, contorno perimetral sutil y tipografia destacada.
+ * Cuando el club participa en el partido activo, sustituye los bordes por un fondo solido
+ * primary con tipografia onPrimary para maximizar contraste en cualquier paleta y adapta la
+ * variante del escudo segun la luminancia real del fondo para evitar logos invisibles.
  */
 @Composable
 private fun StandingRow(
@@ -257,13 +262,17 @@ private fun StandingRow(
     isDark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val logoUrl = remember(entry.teamId, isDark) { entry.getLogoUrl(isDark) }
+    val highlightColor = MaterialTheme.colorScheme.primary
+    val highlightContentColor = MaterialTheme.colorScheme.onPrimary
+    val useDarkCrest = remember(isHighlighted, isDark, highlightColor) {
+        if (isHighlighted) highlightColor.luminance() < 0.5f else isDark
+    }
+    val logoUrl = remember(entry.teamId, useDarkCrest) { entry.getLogoUrl(useDarkCrest) }
     val shape = MaterialTheme.shapes.small
     val highlightModifier = if (isHighlighted) {
         Modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape)
+            .background(highlightColor)
     } else {
         Modifier
     }
@@ -274,7 +283,7 @@ private fun StandingRow(
             .then(highlightModifier)
             .padding(
                 horizontal = UlamaTheme.spacing.tableRowPaddingHorizontal,
-                vertical = if (isHighlighted) 6.dp else UlamaTheme.spacing.tableRowPaddingVertical
+                vertical = UlamaTheme.spacing.tableRowPaddingVertical
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -288,7 +297,7 @@ private fun StandingRow(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                 color = if (isHighlighted) {
-                    MaterialTheme.colorScheme.primary
+                    highlightContentColor
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                 },
@@ -311,7 +320,7 @@ private fun StandingRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (isHighlighted) {
-                    MaterialTheme.colorScheme.primary
+                    highlightContentColor
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -325,30 +334,35 @@ private fun StandingRow(
         ) {
             StatCell(
                 text = entry.gamesPlayed.toString(),
-                width = UlamaTheme.dimensions.tableGpWidth
+                width = UlamaTheme.dimensions.tableGpWidth,
+                isHighlighted = isHighlighted
             )
             StatCell(
                 text = entry.wins.toString(),
-                width = UlamaTheme.dimensions.tableStatWidth
+                width = UlamaTheme.dimensions.tableStatWidth,
+                isHighlighted = isHighlighted
             )
             StatCell(
                 text = entry.draws.toString(),
-                width = UlamaTheme.dimensions.tableStatWidth
+                width = UlamaTheme.dimensions.tableStatWidth,
+                isHighlighted = isHighlighted
             )
             StatCell(
                 text = entry.losses.toString(),
-                width = UlamaTheme.dimensions.tableStatWidth
+                width = UlamaTheme.dimensions.tableStatWidth,
+                isHighlighted = isHighlighted
             )
             StatCell(
                 text = formatGoalDiff(entry.goalDifference),
                 width = UlamaTheme.dimensions.tableGdWidth,
-                isSubtle = true
+                isSubtle = true,
+                isHighlighted = isHighlighted
             )
             StatCell(
                 text = entry.points.toString(),
                 width = UlamaTheme.dimensions.tablePtsWidth,
                 isBold = true,
-                isPrimary = isHighlighted
+                isHighlighted = isHighlighted
             )
         }
     }
@@ -387,14 +401,14 @@ private fun StatCell(
     width: Dp,
     isBold: Boolean = false,
     isSubtle: Boolean = false,
-    isPrimary: Boolean = false
+    isHighlighted: Boolean = false
 ) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium,
         color = when {
-            isPrimary -> MaterialTheme.colorScheme.primary
+            isHighlighted -> MaterialTheme.colorScheme.onPrimary
             isBold -> MaterialTheme.colorScheme.onSurface
             isSubtle -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)

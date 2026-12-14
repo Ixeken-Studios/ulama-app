@@ -1065,6 +1065,7 @@ class MatchesViewModel(
      * Realiza la particion de partidos segun el filtro temporal y el estado del encuentro.
      * En partidos concluidos (PAST), los ordena descendentemente para mostrar primero los mas recientes,
      * excluyendo los partidos del dia de hoy para que permanezcan exclusivamente en TODAY hasta el dia siguiente.
+     * En TODAY coloca primero los encuentros en vivo o pendientes y desplaza los finalizados al fondo del dia.
      */
     private fun filterMatches(matches: List<Match>, filter: TemporalFilter): List<Match> =
         filterMatchesByTemporalFilter(matches, filter)
@@ -1202,6 +1203,8 @@ internal fun partitionMatchesByFilter(
     }
 }
 
+private val TODAY_MATCH_COMPARATOR = compareBy<Match>({ it.isFinished }, { it.dateUtc })
+
 private fun filterMatchesByTemporalFilter(
     matches: List<Match>,
     filter: TemporalFilter
@@ -1215,7 +1218,8 @@ private fun filterMatchesByTemporalFilter(
         .sortedByDescending { it.dateUtc }
     TemporalFilter.TODAY -> matches
         .filter { DateTimeUtils.isToday(it.dateUtc) || it.status.state == MatchState.LIVE }
-        .sortedBy { it.dateUtc }
+        // En la jornada de hoy priorizamos lo en curso y por jugar; lo ya concluido baja en orden cronologico.
+        .sortedWith(TODAY_MATCH_COMPARATOR)
     TemporalFilter.UPCOMING -> matches
         .filter { it.status.state == MatchState.SCHEDULED && DateTimeUtils.isAfterToday(it.dateUtc) }
         .sortedBy { it.dateUtc }

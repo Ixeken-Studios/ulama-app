@@ -652,8 +652,8 @@ class MatchRepositoryTest {
                                     id = "303",
                                     date = "2026-10-12T20:00Z",
                                     competitors = listOf(
-                                        EspnCompetitorDto(id = "5", homeAway = "home", score = "3", shootoutScore = 4, winner = true, team = EspnTeamDto(id = "5", name = "Levante")),
-                                        EspnCompetitorDto(id = "6", homeAway = "away", score = "3", shootoutScore = 2, winner = false, team = EspnTeamDto(id = "6", name = "Sevilla"))
+                                        EspnCompetitorDto(id = "5", homeAway = "home", score = "3", shootoutScore = 4.0, winner = true, team = EspnTeamDto(id = "5", name = "Levante")),
+                                        EspnCompetitorDto(id = "6", homeAway = "away", score = "3", shootoutScore = 2.0, winner = false, team = EspnTeamDto(id = "6", name = "Sevilla"))
                                     ),
                                     status = EspnStatusDto(
                                         clock = 120.0,
@@ -2941,6 +2941,239 @@ class MatchRepositoryTest {
         assertEquals("----", detail.awayRecentForm.single().opponentName)
         assertEquals("----", detail.headToHead?.matches?.single()?.homeTeamName)
         assertEquals("France", detail.headToHead?.matches?.single()?.awayTeamName)
+    }
+
+    @Test
+    fun espnMatchSummaryResponse_deserializesAndMapsShootoutFloatScoresAndDetails() = runBlocking {
+        val json = kotlinx.serialization.json.Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            coerceInputValues = true
+        }
+        val rawSummary = """
+            {
+              "boxscore": {
+                "teams": [
+                  {
+                    "team": { "id": "219", "name": "Guadalajara" },
+                    "homeAway": "home",
+                    "statistics": [
+                      { "name": "possessionPct", "displayValue": "54", "label": "Possession" },
+                      { "name": "totalShots", "displayValue": "14", "label": "Shots" }
+                    ]
+                  },
+                  {
+                    "team": { "id": "218", "name": "Cruz Azul" },
+                    "homeAway": "away",
+                    "statistics": [
+                      { "name": "possessionPct", "displayValue": "46", "label": "Possession" },
+                      { "name": "totalShots", "displayValue": "11", "label": "Shots" }
+                    ]
+                  }
+                ]
+              },
+              "rosters": [
+                {
+                  "team": { "id": "219", "name": "Guadalajara", "shortDisplayName": "Guadalajara" },
+                  "homeAway": "home",
+                  "formation": "3-4-2-1",
+                  "roster": [
+                    {
+                      "starter": true,
+                      "jersey": "1",
+                      "formationPlace": "1",
+                      "position": { "name": "Goalkeeper", "abbreviation": "G" },
+                      "athlete": { "id": "290899", "displayName": "Raul Rangel", "shortName": "R. Rangel" },
+                      "plays": []
+                    },
+                    {
+                      "starter": true,
+                      "jersey": "2",
+                      "formationPlace": "4",
+                      "position": { "name": "Center Left Defender", "abbreviation": "CD-L" },
+                      "athlete": { "id": "37249", "displayName": "Jose Castillo", "shortName": "J. Castillo" },
+                      "plays": [
+                        { "clock": { "displayValue": "50'" }, "scoringPlay": true, "didScore": true }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "team": { "id": "218", "name": "Cruz Azul", "shortDisplayName": "Cruz Azul" },
+                  "homeAway": "away",
+                  "formation": "4-2-3-1",
+                  "roster": [
+                    {
+                      "starter": true,
+                      "jersey": "23",
+                      "formationPlace": "1",
+                      "position": { "name": "Goalkeeper", "abbreviation": "G" },
+                      "athlete": { "id": "1001", "displayName": "Kevin Mier", "shortName": "K. Mier" },
+                      "plays": []
+                    }
+                  ]
+                }
+              ],
+              "header": {
+                "competitions": [
+                  {
+                    "competitors": [
+                      {
+                        "id": "219",
+                        "homeAway": "home",
+                        "winner": false,
+                        "score": "2",
+                        "shootoutScore": 4.0,
+                        "team": { "id": "219", "name": "Guadalajara" }
+                      },
+                      {
+                        "id": "218",
+                        "homeAway": "away",
+                        "winner": true,
+                        "score": "1",
+                        "shootoutScore": 5.0,
+                        "team": { "id": "218", "name": "Cruz Azul" }
+                      }
+                    ],
+                    "status": {
+                      "type": { "name": "STATUS_FINAL_PEN", "state": "post", "completed": true, "detail": "FT-Pens" }
+                    },
+                    "details": [
+                      {
+                        "clock": { "value": 2954.0, "displayValue": "50'" },
+                        "scoringPlay": true,
+                        "team": { "id": "219" },
+                        "participants": [
+                          { "athlete": { "id": "37249", "displayName": "Jose Castillo", "shortName": "J. Castillo" } }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "keyEvents": [
+                {
+                  "id": "56466335",
+                  "scoringPlay": true,
+                  "shootout": false,
+                  "type": { "id": "70", "text": "Goal", "type": "goal" },
+                  "clock": { "value": 2954.0, "displayValue": "50'" },
+                  "team": { "id": "219" },
+                  "participants": [
+                    { "athlete": { "id": "37249", "displayName": "Jose Castillo", "shortName": "J. Castillo" } }
+                  ]
+                },
+                {
+                  "id": "56467519",
+                  "scoringPlay": true,
+                  "shootout": true,
+                  "type": { "id": "90", "text": "Penalty - Scored", "type": "shootout-goal" },
+                  "clock": { "value": 7200.0, "displayValue": "120'" },
+                  "team": { "id": "219" },
+                  "participants": [
+                    { "athlete": { "id": "118717", "displayName": "Santiago Sandoval", "shortName": "S. Sandoval" } }
+                  ]
+                }
+              ],
+              "shootout": [
+                {
+                  "id": "219",
+                  "team": "Guadalajara",
+                  "shots": [
+                    { "id": "56467521", "playerId": "194308", "player": "Roberto Alvarado", "shotNumber": 2, "didScore": false },
+                    { "id": "56467519", "playerId": "118717", "player": "Santiago Sandoval", "shotNumber": 1, "didScore": true }
+                  ]
+                },
+                {
+                  "id": "218",
+                  "team": "Cruz Azul",
+                  "shots": [
+                    { "id": "56467520", "playerId": "239990", "player": "Carlos Rodriguez", "shotNumber": 1, "didScore": true }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = json.decodeFromString<com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse>(rawSummary)
+        val api = object : EspnApiService {
+            override suspend fun getScoreboard(league: String, dates: String?, limit: Int?, cacheControl: String?) = EspnScoreboardResponse()
+            override suspend fun getStandings(league: String, cacheControl: String?) = EspnStandingsResponse()
+            override suspend fun getMatchSummary(league: String, eventId: String, cacheControl: String?) = parsed
+        }
+        val repo = MatchRepositoryImpl(api, Dispatchers.Unconfined)
+        val detail = repo.getMatchDetail(League.LIGA_MX, "401938872", forceRefresh = true).getOrThrow()
+
+        assertTrue(detail.stats.isNotEmpty())
+        assertEquals(2, detail.homeLineup?.starters?.size)
+        assertEquals(1, detail.awayLineup?.starters?.size)
+        assertEquals(1, detail.timelineEvents.size)
+        assertEquals(1, detail.homeScorers.size)
+        assertEquals(2, detail.shootout?.homeKicks?.size)
+        assertEquals(1, detail.shootout?.homeKicks?.get(0)?.shotNumber)
+        assertTrue(detail.shootout?.homeKicks?.get(0)?.didScore == true)
+        assertEquals("Santiago Sandoval", detail.shootout?.homeKicks?.get(0)?.playerName)
+        assertEquals(2, detail.shootout?.homeKicks?.get(1)?.shotNumber)
+        org.junit.Assert.assertFalse(detail.shootout?.homeKicks?.get(1)?.didScore == true)
+        assertEquals("Roberto Alvarado", detail.shootout?.homeKicks?.get(1)?.playerName)
+        assertEquals(1, detail.shootout?.awayKicks?.size)
+        assertTrue(detail.shootout?.awayKicks?.get(0)?.didScore == true)
+    }
+
+    @Test
+    fun getMatchDetail_fallsBackToShootoutKeyEventsWhenShootoutArrayIsEmpty() = runBlocking {
+        val api = object : EspnApiService {
+            override suspend fun getScoreboard(league: String, dates: String?, limit: Int?, cacheControl: String?) = EspnScoreboardResponse()
+            override suspend fun getStandings(league: String, cacheControl: String?) = EspnStandingsResponse()
+            override suspend fun getMatchSummary(league: String, eventId: String, cacheControl: String?) =
+                com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse(
+                    header = com.ixeken.ulama.data.espn.model.EspnSummaryHeaderDto(
+                        competitions = listOf(
+                            com.ixeken.ulama.data.espn.model.EspnSummaryCompetitionDto(
+                                competitors = listOf(
+                                    EspnCompetitorDto(id = "10", homeAway = "home", team = EspnTeamDto(id = "10", name = "Home")),
+                                    EspnCompetitorDto(id = "20", homeAway = "away", team = EspnTeamDto(id = "20", name = "Away"))
+                                )
+                            )
+                        )
+                    ),
+                    keyEvents = listOf(
+                        com.ixeken.ulama.data.espn.model.EspnSummaryScoringPlayDto(
+                            id = "k1",
+                            scoringPlay = true,
+                            shootout = true,
+                            team = com.ixeken.ulama.data.espn.model.EspnSummaryTeamRefDto(id = "10"),
+                            participants = listOf(
+                                com.ixeken.ulama.data.espn.model.EspnScoringParticipantDto(
+                                    athlete = com.ixeken.ulama.data.espn.model.EspnAthleteDto(id = "a1", displayName = "Player One")
+                                )
+                            )
+                        ),
+                        com.ixeken.ulama.data.espn.model.EspnSummaryScoringPlayDto(
+                            id = "k2",
+                            scoringPlay = false,
+                            shootout = true,
+                            type = com.ixeken.ulama.data.espn.model.EspnPlayTypeDto(text = "Penalty - Missed"),
+                            team = com.ixeken.ulama.data.espn.model.EspnSummaryTeamRefDto(id = "20"),
+                            participants = listOf(
+                                com.ixeken.ulama.data.espn.model.EspnScoringParticipantDto(
+                                    athlete = com.ixeken.ulama.data.espn.model.EspnAthleteDto(id = "a2", displayName = "Player Two")
+                                )
+                            )
+                        )
+                    )
+                )
+        }
+
+        val repo = MatchRepositoryImpl(api, Dispatchers.Unconfined)
+        val detail = repo.getMatchDetail(League.LIGA_MX, "so_fallback", forceRefresh = true).getOrThrow()
+
+        assertEquals(1, detail.shootout?.homeKicks?.size)
+        assertTrue(detail.shootout?.homeKicks?.single()?.didScore == true)
+        assertEquals("Player One", detail.shootout?.homeKicks?.single()?.playerName)
+        assertEquals(1, detail.shootout?.awayKicks?.size)
+        org.junit.Assert.assertFalse(detail.shootout?.awayKicks?.single()?.didScore == true)
+        assertEquals("Player Two", detail.shootout?.awayKicks?.single()?.playerName)
     }
 }
 

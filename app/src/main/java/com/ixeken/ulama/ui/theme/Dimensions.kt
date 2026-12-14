@@ -38,6 +38,7 @@ val DimPagerDotSize: Dp = 4.dp
 val DimPagerActiveDotWidth: Dp = 12.dp
 val DimPillSwipeThreshold: Dp = 28.dp
 val DimPillMaxDragOffset: Dp = 36.dp
+val DimShootoutMarkerSize: Dp = 22.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -72,7 +73,8 @@ data class UlamaDimensions(
     val pagerDotSize: Dp = DimPagerDotSize,
     val pagerActiveDotWidth: Dp = DimPagerActiveDotWidth,
     val pillSwipeThreshold: Dp = DimPillSwipeThreshold,
-    val pillMaxDragOffset: Dp = DimPillMaxDragOffset
+    val pillMaxDragOffset: Dp = DimPillMaxDragOffset,
+    val shootoutMarkerSize: Dp = DimShootoutMarkerSize
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }

@@ -484,7 +484,11 @@ private fun CompetitionsMainContent(
         }
     }
 
-    var isMyLeaguesExpanded by rememberSaveable { mutableStateOf(false) }
+    // Al entrar al selector se despliega por defecto si hay ligas guardadas; si queda vacio se colapsa.
+    var isMyLeaguesExpanded by rememberSaveable { mutableStateOf(followedLeagues.isNotEmpty()) }
+    LaunchedEffect(followedLeagues.isEmpty()) {
+        isMyLeaguesExpanded = followedLeagues.isNotEmpty()
+    }
     val fontScale = LocalDensity.current.fontScale
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val stackQuickCollections = isCompact && (fontScale >= 1.2f || screenWidthDp < 360)

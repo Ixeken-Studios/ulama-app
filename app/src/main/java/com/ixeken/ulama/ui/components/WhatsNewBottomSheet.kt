@@ -44,10 +44,21 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  * para evitar desincronizaciones al actualizar versiones.
  */
 internal val changelogFeatureEntries: List<Triple<Int, Int, Int>> = listOf(
-    Triple(R.string.settings_about_changelog_fallback_title, R.string.settings_about_changelog_fallback_desc, R.drawable.ic_security),
-    Triple(R.string.settings_about_changelog_ui_title, R.string.settings_about_changelog_ui_desc, R.drawable.ic_palette),
-    Triple(R.string.settings_about_changelog_leagues_title, R.string.settings_about_changelog_leagues_desc, R.drawable.ic_public),
-    Triple(R.string.settings_about_changelog_perf_title, R.string.settings_about_changelog_perf_desc, R.drawable.ic_update)
+    Triple(
+        R.string.settings_about_changelog_penalties_fix_title,
+        R.string.settings_about_changelog_penalties_fix_desc,
+        R.drawable.ic_bar_chart
+    ),
+    Triple(
+        R.string.settings_about_changelog_shootout_redesign_title,
+        R.string.settings_about_changelog_shootout_redesign_desc,
+        R.drawable.ic_soccer_ball
+    ),
+    Triple(
+        R.string.settings_about_changelog_ui_title,
+        R.string.settings_about_changelog_ui_desc,
+        R.drawable.ic_palette
+    )
 )
 
 /**
@@ -148,7 +159,7 @@ fun WhatsNewBottomSheet(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.large))
 
-                // Lista segmentada conectada con las novedades de la version 2.2.2
+                // Lista segmentada conectada con las novedades de la version 2.3.0
                 Column(
                     verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.connectedCardSpacing),
                     modifier = Modifier.fillMaxWidth()

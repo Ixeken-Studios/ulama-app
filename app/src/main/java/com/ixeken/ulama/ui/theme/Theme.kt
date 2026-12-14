@@ -456,7 +456,10 @@ data class UlamaColors(
     val pitchLines: Color = PitchLineWhite,
     val pitchPlayerText: Color = LightVanilla,
     val pitchGoalIcon: Color = LightVanilla,
-    val pitchAssistIcon: Color = LightGreen
+    val pitchAssistIcon: Color = LightGreen,
+    val formWin: Color = Green,
+    val formLoss: Color = Red,
+    val formContent: Color = CrispWhite
 )
 
 private val DefaultUlamaColors = UlamaColors()

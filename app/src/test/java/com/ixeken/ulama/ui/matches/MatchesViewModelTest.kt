@@ -7,6 +7,8 @@ import com.ixeken.ulama.core.model.MatchStatus
 import com.ixeken.ulama.core.model.Team
 import com.ixeken.ulama.core.model.TemporalFilter
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -72,6 +74,52 @@ class MatchesViewModelTest {
         assertEquals(listOf("fav_upcoming"), partitioned[TemporalFilter.UPCOMING]?.map { it.id })
         assertEquals(emptyList<Match>(), partitioned[TemporalFilter.TODAY])
         assertEquals(emptyList<Match>(), partitioned[TemporalFilter.PAST])
+    }
+
+    @Test
+    fun partitionMatchesByFilter_todayPlacesFinishedMatchesAtBottomInChronologicalOrder() {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val at06a = today.atTime(6, 0).atZone(zone).toInstant().toString()
+        val at06b = today.atTime(6, 1).atZone(zone).toInstant().toString()
+        val at10a = today.atTime(10, 0).atZone(zone).toInstant().toString()
+        val at10b = today.atTime(10, 1).atZone(zone).toInstant().toString()
+        val at13a = today.atTime(13, 0).atZone(zone).toInstant().toString()
+        val at13b = today.atTime(13, 1).atZone(zone).toInstant().toString()
+
+        val middayPartition = partitionMatchesByFilter(
+            matches = listOf(
+                sampleMatch("m06a", at06a, MatchState.FINISHED),
+                sampleMatch("m06b", at06b, MatchState.FINISHED),
+                sampleMatch("m10a", at10a, MatchState.LIVE),
+                sampleMatch("m10b", at10b, MatchState.LIVE),
+                sampleMatch("m13a", at13a, MatchState.SCHEDULED),
+                sampleMatch("m13b", at13b, MatchState.SCHEDULED)
+            ),
+            isFavoritesLeague = false,
+            favoriteIds = emptySet()
+        )
+        assertEquals(
+            listOf("m10a", "m10b", "m13a", "m13b", "m06a", "m06b"),
+            middayPartition[TemporalFilter.TODAY]?.map { it.id }
+        )
+
+        val afternoonPartition = partitionMatchesByFilter(
+            matches = listOf(
+                sampleMatch("m06a", at06a, MatchState.FINISHED),
+                sampleMatch("m06b", at06b, MatchState.FINISHED),
+                sampleMatch("m10a", at10a, MatchState.FINISHED),
+                sampleMatch("m10b", at10b, MatchState.FINISHED),
+                sampleMatch("m13a", at13a, MatchState.SCHEDULED),
+                sampleMatch("m13b", at13b, MatchState.SCHEDULED)
+            ),
+            isFavoritesLeague = false,
+            favoriteIds = emptySet()
+        )
+        assertEquals(
+            listOf("m13a", "m13b", "m06a", "m06b", "m10a", "m10b"),
+            afternoonPartition[TemporalFilter.TODAY]?.map { it.id }
+        )
     }
 
     private fun sampleMatch(

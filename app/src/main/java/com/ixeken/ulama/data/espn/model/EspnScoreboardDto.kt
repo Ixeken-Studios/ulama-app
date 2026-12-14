@@ -157,7 +157,7 @@ data class EspnCompetitorDto(
     val homeAway: String = "home",
     val winner: Boolean = false,
     val score: String? = null,
-    val shootoutScore: Int? = null,
+    val shootoutScore: Double? = null,
     val linescores: List<EspnLinescoreDto> = emptyList(),
     val team: EspnTeamDto = EspnTeamDto(),
     val records: List<EspnRecordDto> = emptyList()
