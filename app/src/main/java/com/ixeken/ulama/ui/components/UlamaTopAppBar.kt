@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -227,8 +228,9 @@ fun UlamaSettingsButton(
  * @param onQuickLeagueSelected Callback al confirmar cambio rapido con direccion (-1 o +1).
  * @param showPagerIndicator Controla la visibilidad del indicador compacto de paginas.
  * @param onLeaguePillDragChange Notifica inicio o fin de arrastre sobre la pildora.
- * @param isStacked Cuando es verdadero apila el escudo sobre el nombre acotado en ancho para barra inferior Fold.
+ * @param isStacked Cuando es verdadero apila el escudo sobre el nombre acotado en ancho para barra inferior Fold o riel lateral.
  * @param reserveIndicatorSpace Reserva la altura del micro paginado evitando saltos de layout al ocultarse.
+ * @param fillWidth Cuando es verdadero expande la superficie al ancho completo del contenedor padre (ej. riel lateral).
  * @param modifier Modificador base de Compose.
  */
 @Composable
@@ -241,6 +243,7 @@ fun UlamaLeagueSelectorPill(
     onLeaguePillDragChange: (Boolean) -> Unit = {},
     isStacked: Boolean = false,
     reserveIndicatorSpace: Boolean = false,
+    fillWidth: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isDark = UlamaTheme.isDark
@@ -334,6 +337,7 @@ fun UlamaLeagueSelectorPill(
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .semantics { contentDescription = pagerAccessibilityLabel }
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                 .then(
                     if (isStacked) {
                         Modifier.defaultMinSize(minHeight = UlamaTheme.dimensions.minTouchTarget)
@@ -437,12 +441,18 @@ fun UlamaLeagueSelectorPill(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
                         modifier = Modifier
-                            .widthIn(
-                                min = UlamaTheme.dimensions.foldLeaguePillMinWidth,
-                                max = UlamaTheme.dimensions.foldLeaguePillMaxWidth
+                            .then(
+                                if (fillWidth) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier.widthIn(
+                                        min = UlamaTheme.dimensions.foldLeaguePillMinWidth,
+                                        max = UlamaTheme.dimensions.foldLeaguePillMaxWidth
+                                    )
+                                }
                             )
                             .padding(
-                                horizontal = UlamaTheme.spacing.medium,
+                                horizontal = if (fillWidth) UlamaTheme.spacing.small else UlamaTheme.spacing.medium,
                                 vertical = UlamaTheme.spacing.tabPaddingVertical
                             )
                     ) {
