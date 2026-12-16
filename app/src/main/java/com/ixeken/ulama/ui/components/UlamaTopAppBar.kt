@@ -19,14 +19,17 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.League
@@ -96,265 +101,23 @@ fun UlamaTopAppBar(
     onLeaguePillDragChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = UlamaTheme.isDark
-    val motion = UlamaTheme.motion
-    val density = LocalDensity.current
-    val hapticFeedback = LocalHapticFeedback.current
-    val coroutineScope = rememberCoroutineScope()
-
     CenterAlignedTopAppBar(
         navigationIcon = {
             Box(modifier = Modifier.padding(start = UlamaTheme.spacing.normal)) {
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
-                val settingsShape = rememberAnimatedShape(
-                    isPressed = isPressed,
-                    isSelected = false
-                )
-
-                Surface(
-                    shape = settingsShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .bounceClick(enabled = true, interactionSource = interactionSource)
-                        .clip(settingsShape)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = ripple(),
-                            onClick = onSettingsClick
-                        )
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(all = UlamaTheme.spacing.selectorPaddingVertical)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings),
-                            contentDescription = stringResource(R.string.cd_settings_button),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
-                        )
-                    }
-                }
+                UlamaSettingsButton(onClick = onSettingsClick)
             }
         },
         title = {},
         actions = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(end = UlamaTheme.spacing.normal)
-            ) {
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
-                var isDragging by remember { mutableStateOf(false) }
-                var lastDirection by remember { mutableIntStateOf(0) }
-                var hasTriggeredThreshold by remember { mutableStateOf(false) }
-                val dragOffsetPx = remember { Animatable(0f) }
-
-                val currentLeague by rememberUpdatedState(selectedLeague)
-                val currentQuickLeagues by rememberUpdatedState(quickLeagues)
-                val currentOnQuickSelected by rememberUpdatedState(onQuickLeagueSelected)
-                val currentOnPillDragChange by rememberUpdatedState(onLeaguePillDragChange)
-
-                val thresholdPx = with(density) { UlamaTheme.dimensions.pillSwipeThreshold.toPx() }
-                val maxDragPx = with(density) { UlamaTheme.dimensions.pillMaxDragOffset.toPx() }
-
-                val selectorShape = rememberAnimatedShape(
-                    isPressed = isPressed || isDragging,
-                    isSelected = false
+            Box(modifier = Modifier.padding(end = UlamaTheme.spacing.normal)) {
+                UlamaLeagueSelectorPill(
+                    selectedLeague = selectedLeague,
+                    onLeaguePickerClick = onLeaguePickerClick,
+                    quickLeagues = quickLeagues,
+                    onQuickLeagueSelected = onQuickLeagueSelected,
+                    showPagerIndicator = showPagerIndicator,
+                    onLeaguePillDragChange = onLeaguePillDragChange
                 )
-
-                val activeIndex = quickLeagues.indexOf(selectedLeague)
-                val leagueName = stringResource(selectedLeague.nameRes)
-                val pagerAccessibilityLabel = if (activeIndex >= 0 && quickLeagues.size > 1) {
-                    stringResource(
-                        R.string.cd_league_pager_position,
-                        leagueName,
-                        activeIndex + 1,
-                        quickLeagues.size
-                    )
-                } else {
-                    stringResource(R.string.cd_league_selector)
-                }
-
-                // Restablece la direccion tras completar una transicion para evitar direcciones obsoletas al volver desde CompetitionsScreen
-                LaunchedEffect(selectedLeague) {
-                    if (!isDragging && lastDirection != 0) {
-                        lastDirection = 0
-                    }
-                }
-
-                val draggableState = rememberDraggableState { delta ->
-                    if (currentQuickLeagues.size <= 1) return@rememberDraggableState
-                    val currentIdx = currentQuickLeagues.indexOf(currentLeague)
-                    val proposedOffset = dragOffsetPx.value + delta
-                    // Deslizar a la izquierda (-offset) avanza (+1); deslizar a la derecha (+offset) retrocede (-1)
-                    val direction = if (proposedOffset < 0f) 1 else -1
-                    val targetLeague = resolveTargetQuickLeague(
-                        currentIndex = currentIdx,
-                        direction = direction,
-                        quickLeagues = currentQuickLeagues
-                    )
-                    // Aplicamos mayor resistencia cuando el usuario empuja contra un extremo bloqueado
-                    val damping = when {
-                        targetLeague == null -> 0.16f
-                        abs(dragOffsetPx.value) >= thresholdPx -> 0.24f
-                        else -> 0.52f
-                    }
-                    val nextOffset = (dragOffsetPx.value + delta * damping)
-                        .coerceIn(-maxDragPx, maxDragPx)
-
-                    coroutineScope.launch {
-                        dragOffsetPx.snapTo(nextOffset)
-                    }
-
-                    val crossed = abs(nextOffset) >= thresholdPx && targetLeague != null
-                    if (crossed && !hasTriggeredThreshold) {
-                        hasTriggeredThreshold = true
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                    } else if (!crossed && abs(nextOffset) < thresholdPx * 0.7f) {
-                        hasTriggeredThreshold = false
-                    }
-                }
-
-                Surface(
-                    shape = selectorShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .semantics { contentDescription = pagerAccessibilityLabel }
-                        .bounceClick(enabled = true, interactionSource = interactionSource)
-                        .graphicsLayer {
-                            val offset = dragOffsetPx.value
-                            translationX = offset
-                            if (motion.isExpressive && offset != 0f && maxDragPx > 0f) {
-                                val dragRatio = (abs(offset) / maxDragPx).coerceIn(0f, 1f)
-                                scaleX = 1f + dragRatio * 0.045f
-                                scaleY = 1f - dragRatio * 0.04f
-                            }
-                        }
-                        .clip(selectorShape)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = ripple(),
-                            onClick = {
-                                lastDirection = 0
-                                onLeaguePickerClick()
-                            }
-                        )
-                        .draggable(
-                            state = draggableState,
-                            orientation = Orientation.Horizontal,
-                            enabled = quickLeagues.size > 1,
-                            onDragStarted = {
-                                isDragging = true
-                                hasTriggeredThreshold = false
-                                currentOnPillDragChange(true)
-                            },
-                            onDragStopped = { velocity ->
-                                isDragging = false
-                                currentOnPillDragChange(false)
-                                val offset = dragOffsetPx.value
-                                val velocityDirection = when {
-                                    velocity <= -550f -> 1
-                                    velocity >= 550f -> -1
-                                    else -> 0
-                                }
-                                val dragDirection = when {
-                                    offset <= -thresholdPx * 0.85f -> 1
-                                    offset >= thresholdPx * 0.85f -> -1
-                                    velocityDirection != 0 && abs(offset) > thresholdPx * 0.3f -> velocityDirection
-                                    else -> 0
-                                }
-                                if (dragDirection != 0) {
-                                    val currentIdx = currentQuickLeagues.indexOf(currentLeague)
-                                    val targetLeague = resolveTargetQuickLeague(
-                                        currentIndex = currentIdx,
-                                        direction = dragDirection,
-                                        quickLeagues = currentQuickLeagues
-                                    )
-                                    if (targetLeague != null && targetLeague != currentLeague) {
-                                        if (!hasTriggeredThreshold) {
-                                            hapticFeedback.performHapticFeedback(
-                                                HapticFeedbackType.GestureThresholdActivate
-                                            )
-                                        }
-                                        lastDirection = dragDirection
-                                        currentOnQuickSelected(targetLeague, dragDirection)
-                                    }
-                                }
-                                hasTriggeredThreshold = false
-                                coroutineScope.launch {
-                                    dragOffsetPx.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = motion.spatialSpec()
-                                    )
-                                }
-                            }
-                        )
-                ) {
-                    AnimatedContent(
-                        targetState = selectedLeague,
-                        transitionSpec = {
-                            val dir = lastDirection
-                            val contentTransition: ContentTransform = if (dir != 0) {
-                                (slideInHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
-                                    dir * (fullWidth / 3)
-                                } + fadeIn(animationSpec = motion.effectsSpec())) togetherWith
-                                    (slideOutHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
-                                        -dir * (fullWidth / 3)
-                                    } + fadeOut(animationSpec = motion.effectsSpec()))
-                            } else {
-                                fadeIn(animationSpec = motion.effectsSpec()) togetherWith
-                                    fadeOut(animationSpec = motion.effectsSpec())
-                            }
-                            contentTransition.using(
-                                SizeTransform(clip = true) { _, _ -> motion.spatialSpec() }
-                            )
-                        },
-                        label = "TopBarLeaguePillContent"
-                    ) { league ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(
-                                horizontal = UlamaTheme.spacing.selectorPaddingHorizontal,
-                                vertical = UlamaTheme.spacing.selectorPaddingVertical
-                            )
-                        ) {
-                            LeaguePillIcon(league = league, isDark = isDark)
-                            Spacer(modifier = Modifier.width(UlamaTheme.spacing.extraSmall))
-                            Text(
-                                text = stringResource(league.nameRes),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = quickLeagues.size > 1 && showPagerIndicator,
-                    enter = fadeIn(animationSpec = motion.effectsSpec()) +
-                        expandVertically(animationSpec = motion.spatialSpec()),
-                    exit = fadeOut(animationSpec = motion.effectsSpec()) +
-                        shrinkVertically(animationSpec = motion.spatialSpec())
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(modifier = Modifier.height(UlamaTheme.spacing.pillIndicatorTopSpacing))
-                        LeagueMiniPagerIndicator(
-                            totalCount = quickLeagues.size,
-                            activeIndex = activeIndex,
-                            dragProgressProvider = {
-                                if (maxDragPx > 0f) (-dragOffsetPx.value / maxDragPx).coerceIn(-0.45f, 0.45f)
-                                else 0f
-                            },
-                            motion = motion
-                        )
-                    }
-                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -365,6 +128,404 @@ fun UlamaTopAppBar(
         ),
         modifier = modifier
     )
+}
+
+/**
+ * Boton reutilizable de acceso a Ajustes compartido entre la barra superior compacta
+ * y la barra inferior para Fold. En modo apilado alinea icono y etiqueta con los filtros temporales.
+ *
+ * @param onClick Accion ejecutada al pulsar el boton.
+ * @param isStacked Cuando es verdadero apila el icono sobre la etiqueta localizada Ajustes.
+ * @param modifier Modificador base de Compose.
+ */
+@Composable
+fun UlamaSettingsButton(
+    onClick: () -> Unit,
+    isStacked: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val settingsShape = rememberAnimatedShape(
+        isPressed = isPressed,
+        isSelected = false,
+        restRadius = UlamaTheme.shapes.tabRestRadius,
+        morphedRadius = UlamaTheme.shapes.tabMorphedRadius
+    )
+
+    Surface(
+        shape = settingsShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .then(
+                if (isStacked) {
+                    Modifier.defaultMinSize(
+                        minWidth = UlamaTheme.dimensions.foldLeaguePillMinWidth,
+                        minHeight = UlamaTheme.dimensions.minTouchTarget
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .bounceClick(enabled = true, interactionSource = interactionSource)
+            .clip(settingsShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
+    ) {
+        if (isStacked) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
+                modifier = Modifier.padding(
+                    horizontal = UlamaTheme.spacing.medium,
+                    vertical = UlamaTheme.spacing.tabPaddingVertical
+                )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                )
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(all = UlamaTheme.spacing.selectorPaddingVertical)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings),
+                    contentDescription = stringResource(R.string.cd_settings_button),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Pildora selectora de competicion con deslizamiento horizontal directo y micro paginado inferior.
+ * Soporta orientacion en fila para telefono y disposicion apilada con emblema arriba y nombre abajo para Fold.
+ *
+ * @param selectedLeague Liga activa actualmente seleccionada.
+ * @param onLeaguePickerClick Accion al pulsar para abrir el centro de competiciones.
+ * @param quickLeagues Lista ordenada de ligas accesibles mediante arrastre lateral.
+ * @param onQuickLeagueSelected Callback al confirmar cambio rapido con direccion (-1 o +1).
+ * @param showPagerIndicator Controla la visibilidad del indicador compacto de paginas.
+ * @param onLeaguePillDragChange Notifica inicio o fin de arrastre sobre la pildora.
+ * @param isStacked Cuando es verdadero apila el escudo sobre el nombre acotado en ancho para barra inferior Fold.
+ * @param reserveIndicatorSpace Reserva la altura del micro paginado evitando saltos de layout al ocultarse.
+ * @param modifier Modificador base de Compose.
+ */
+@Composable
+fun UlamaLeagueSelectorPill(
+    selectedLeague: League,
+    onLeaguePickerClick: () -> Unit,
+    quickLeagues: List<League> = emptyList(),
+    onQuickLeagueSelected: (League, Int) -> Unit = { _, _ -> },
+    showPagerIndicator: Boolean = true,
+    onLeaguePillDragChange: (Boolean) -> Unit = {},
+    isStacked: Boolean = false,
+    reserveIndicatorSpace: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val isDark = UlamaTheme.isDark
+    val motion = UlamaTheme.motion
+    val density = LocalDensity.current
+    val hapticFeedback = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+    ) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        var isDragging by remember { mutableStateOf(false) }
+        var lastDirection by remember { mutableIntStateOf(0) }
+        var hasTriggeredThreshold by remember { mutableStateOf(false) }
+        val dragOffsetPx = remember { Animatable(0f) }
+
+        val currentLeague by rememberUpdatedState(selectedLeague)
+        val currentQuickLeagues by rememberUpdatedState(quickLeagues)
+        val currentOnQuickSelected by rememberUpdatedState(onQuickLeagueSelected)
+        val currentOnPillDragChange by rememberUpdatedState(onLeaguePillDragChange)
+
+        val thresholdPx = with(density) { UlamaTheme.dimensions.pillSwipeThreshold.toPx() }
+        val maxDragPx = with(density) { UlamaTheme.dimensions.pillMaxDragOffset.toPx() }
+
+        val selectorShape = rememberAnimatedShape(
+            isPressed = isPressed || isDragging,
+            isSelected = false,
+            restRadius = UlamaTheme.shapes.tabRestRadius,
+            morphedRadius = UlamaTheme.shapes.tabMorphedRadius
+        )
+
+        val activeIndex = quickLeagues.indexOf(selectedLeague)
+        val leagueName = stringResource(selectedLeague.nameRes)
+        val pagerAccessibilityLabel = if (activeIndex >= 0 && quickLeagues.size > 1) {
+            stringResource(
+                R.string.cd_league_pager_position,
+                leagueName,
+                activeIndex + 1,
+                quickLeagues.size
+            )
+        } else {
+            stringResource(R.string.cd_league_selector)
+        }
+
+        // Restablece la direccion tras completar una transicion para evitar direcciones obsoletas al volver desde CompetitionsScreen
+        LaunchedEffect(selectedLeague) {
+            if (!isDragging && lastDirection != 0) {
+                lastDirection = 0
+            }
+        }
+
+        val draggableState = rememberDraggableState { delta ->
+            if (currentQuickLeagues.size <= 1) return@rememberDraggableState
+            val currentIdx = currentQuickLeagues.indexOf(currentLeague)
+            val proposedOffset = dragOffsetPx.value + delta
+            // Deslizar a la izquierda (-offset) avanza (+1); deslizar a la derecha (+offset) retrocede (-1)
+            val direction = if (proposedOffset < 0f) 1 else -1
+            val targetLeague = resolveTargetQuickLeague(
+                currentIndex = currentIdx,
+                direction = direction,
+                quickLeagues = currentQuickLeagues
+            )
+            // Aplicamos mayor resistencia cuando el usuario empuja contra un extremo bloqueado
+            val damping = when {
+                targetLeague == null -> 0.16f
+                abs(dragOffsetPx.value) >= thresholdPx -> 0.24f
+                else -> 0.52f
+            }
+            val nextOffset = (dragOffsetPx.value + delta * damping)
+                .coerceIn(-maxDragPx, maxDragPx)
+
+            coroutineScope.launch {
+                dragOffsetPx.snapTo(nextOffset)
+            }
+
+            val crossed = abs(nextOffset) >= thresholdPx && targetLeague != null
+            if (crossed && !hasTriggeredThreshold) {
+                hasTriggeredThreshold = true
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            } else if (!crossed && abs(nextOffset) < thresholdPx * 0.7f) {
+                hasTriggeredThreshold = false
+            }
+        }
+
+        Surface(
+            shape = selectorShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .semantics { contentDescription = pagerAccessibilityLabel }
+                .then(
+                    if (isStacked) {
+                        Modifier.defaultMinSize(minHeight = UlamaTheme.dimensions.minTouchTarget)
+                    } else {
+                        Modifier
+                    }
+                )
+                .bounceClick(enabled = true, interactionSource = interactionSource)
+                .graphicsLayer {
+                    val offset = dragOffsetPx.value
+                    translationX = offset
+                    if (motion.isExpressive && offset != 0f && maxDragPx > 0f) {
+                        val dragRatio = (abs(offset) / maxDragPx).coerceIn(0f, 1f)
+                        scaleX = 1f + dragRatio * 0.045f
+                        scaleY = 1f - dragRatio * 0.04f
+                    }
+                }
+                .clip(selectorShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    onClick = {
+                        lastDirection = 0
+                        onLeaguePickerClick()
+                    }
+                )
+                .draggable(
+                    state = draggableState,
+                    orientation = Orientation.Horizontal,
+                    enabled = quickLeagues.size > 1,
+                    onDragStarted = {
+                        isDragging = true
+                        hasTriggeredThreshold = false
+                        currentOnPillDragChange(true)
+                    },
+                    onDragStopped = { velocity ->
+                        isDragging = false
+                        currentOnPillDragChange(false)
+                        val offset = dragOffsetPx.value
+                        val velocityDirection = when {
+                            velocity <= -550f -> 1
+                            velocity >= 550f -> -1
+                            else -> 0
+                        }
+                        val dragDirection = when {
+                            offset <= -thresholdPx * 0.85f -> 1
+                            offset >= thresholdPx * 0.85f -> -1
+                            velocityDirection != 0 && abs(offset) > thresholdPx * 0.3f -> velocityDirection
+                            else -> 0
+                        }
+                        if (dragDirection != 0) {
+                            val currentIdx = currentQuickLeagues.indexOf(currentLeague)
+                            val targetLeague = resolveTargetQuickLeague(
+                                currentIndex = currentIdx,
+                                direction = dragDirection,
+                                quickLeagues = currentQuickLeagues
+                            )
+                            if (targetLeague != null && targetLeague != currentLeague) {
+                                if (!hasTriggeredThreshold) {
+                                    hapticFeedback.performHapticFeedback(
+                                        HapticFeedbackType.GestureThresholdActivate
+                                    )
+                                }
+                                lastDirection = dragDirection
+                                currentOnQuickSelected(targetLeague, dragDirection)
+                            }
+                        }
+                        hasTriggeredThreshold = false
+                        coroutineScope.launch {
+                            dragOffsetPx.animateTo(
+                                targetValue = 0f,
+                                animationSpec = motion.spatialSpec()
+                            )
+                        }
+                    }
+                )
+        ) {
+            AnimatedContent(
+                targetState = selectedLeague,
+                transitionSpec = {
+                    val dir = lastDirection
+                    val contentTransition: ContentTransform = if (dir != 0) {
+                        (slideInHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
+                            dir * (fullWidth / 3)
+                        } + fadeIn(animationSpec = motion.effectsSpec())) togetherWith
+                            (slideOutHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
+                                -dir * (fullWidth / 3)
+                            } + fadeOut(animationSpec = motion.effectsSpec()))
+                    } else {
+                        fadeIn(animationSpec = motion.effectsSpec()) togetherWith
+                            fadeOut(animationSpec = motion.effectsSpec())
+                    }
+                    contentTransition.using(
+                        SizeTransform(clip = true) { _, _ -> motion.spatialSpec() }
+                    )
+                },
+                label = "TopBarLeaguePillContent"
+            ) { league ->
+                if (isStacked) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
+                        modifier = Modifier
+                            .widthIn(
+                                min = UlamaTheme.dimensions.foldLeaguePillMinWidth,
+                                max = UlamaTheme.dimensions.foldLeaguePillMaxWidth
+                            )
+                            .padding(
+                                horizontal = UlamaTheme.spacing.medium,
+                                vertical = UlamaTheme.spacing.tabPaddingVertical
+                            )
+                    ) {
+                        LeaguePillIcon(league = league, isDark = isDark)
+                        Text(
+                            text = stringResource(league.nameRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(
+                            horizontal = UlamaTheme.spacing.selectorPaddingHorizontal,
+                            vertical = UlamaTheme.spacing.selectorPaddingVertical
+                        )
+                    ) {
+                        LeaguePillIcon(league = league, isDark = isDark)
+                        Spacer(modifier = Modifier.width(UlamaTheme.spacing.extraSmall))
+                        Text(
+                            text = stringResource(league.nameRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        if (reserveIndicatorSpace) {
+            // Reservamos el carril del indicador para que ocultar los puntos no genere saltos verticales en la barra inferior
+            Box(
+                contentAlignment = Alignment.BottomCenter,
+                modifier = Modifier.height(
+                    UlamaTheme.dimensions.pagerDotSize + UlamaTheme.spacing.pillIndicatorTopSpacing
+                )
+            ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = quickLeagues.size > 1 && showPagerIndicator,
+                    enter = fadeIn(animationSpec = motion.effectsSpec()),
+                    exit = fadeOut(animationSpec = motion.effectsSpec())
+                ) {
+                    LeagueMiniPagerIndicator(
+                        totalCount = quickLeagues.size,
+                        activeIndex = activeIndex,
+                        dragProgressProvider = {
+                            if (maxDragPx > 0f) (-dragOffsetPx.value / maxDragPx).coerceIn(-0.45f, 0.45f)
+                            else 0f
+                        },
+                        motion = motion
+                    )
+                }
+            }
+        } else {
+            AnimatedVisibility(
+                visible = quickLeagues.size > 1 && showPagerIndicator,
+                enter = fadeIn(animationSpec = motion.effectsSpec()) +
+                    expandVertically(animationSpec = motion.spatialSpec()),
+                exit = fadeOut(animationSpec = motion.effectsSpec()) +
+                    shrinkVertically(animationSpec = motion.spatialSpec())
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.pillIndicatorTopSpacing))
+                    LeagueMiniPagerIndicator(
+                        totalCount = quickLeagues.size,
+                        activeIndex = activeIndex,
+                        dragProgressProvider = {
+                            if (maxDragPx > 0f) (-dragOffsetPx.value / maxDragPx).coerceIn(-0.45f, 0.45f)
+                            else 0f
+                        },
+                        motion = motion
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
