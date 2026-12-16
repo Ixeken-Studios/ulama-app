@@ -1,7 +1,9 @@
 package com.ixeken.ulama.ui.matches
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,7 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import com.ixeken.ulama.core.model.Match
 import com.ixeken.ulama.core.model.TemporalFilter
 import com.ixeken.ulama.core.util.DateTimeUtils
 import com.ixeken.ulama.ui.adaptive.FoldPosture
+import com.ixeken.ulama.ui.adaptive.UlamaWindowLayout
 import com.ixeken.ulama.ui.components.EmptyFavoritesCard
 import com.ixeken.ulama.ui.components.EmptyMatchesCard
 import com.ixeken.ulama.ui.components.EmptyMyLeaguesCard
@@ -58,47 +60,102 @@ internal data class DatedMatchGroup(
 )
 
 /**
+ * Plan declarativo de distribucion de columnas para tablet y computadora.
+ * Determina cuantas columnas reciben partidos y si se dedican paneles independientes
+ * a llaves eliminatorias y tabla de posiciones.
+ */
+@Immutable
+internal data class ExpandedPanePlan(
+    val matchColumns: Int,
+    val showBracketPane: Boolean,
+    val showStandingsPane: Boolean
+)
+
+/**
+ * Divide una lista plana de partidos en [columnCount] columnas contiguas preservando el orden cronologico.
+ * Las primeras columnas reciben el excedente cuando el total no es divisible exactamente.
+ */
+internal fun partitionMatchesIntoColumns(
+    matches: List<Match>,
+    columnCount: Int
+): List<List<Match>> {
+    val safeCount = columnCount.coerceAtLeast(1)
+    if (matches.isEmpty()) return List(safeCount) { emptyList() }
+    if (safeCount == 1) return listOf(matches)
+
+    val baseSize = matches.size / safeCount
+    val remainder = matches.size % safeCount
+    val result = ArrayList<List<Match>>(safeCount)
+    var cursor = 0
+    for (col in 0 until safeCount) {
+        val count = baseSize + if (col < remainder) 1 else 0
+        if (count == 0) {
+            result.add(emptyList())
+        } else {
+            result.add(matches.subList(cursor, cursor + count))
+            cursor += count
+        }
+    }
+    return result
+}
+
+/**
  * Divide una lista plana de partidos en dos columnas contiguas preservando el orden cronologico.
  * Si solo existe un partido permanece en la columna izquierda para no cruzar el pliegue.
  */
 internal fun partitionMatchesForTwoColumns(matches: List<Match>): Pair<List<Match>, List<Match>> {
-    if (matches.size <= 1) return matches to emptyList()
-    val splitIndex = (matches.size + 1) / 2
-    return matches.subList(0, splitIndex) to matches.subList(splitIndex, matches.size)
+    val columns = partitionMatchesIntoColumns(matches, columnCount = 2)
+    return columns[0] to columns[1]
+}
+
+/**
+ * Reparte grupos diarios de partidos entre [columnCount] columnas equilibrando el total de encuentros.
+ * Cuando todos los partidos pertenecen a una sola fecha con multiples cruces, divide esa jornada
+ * entre las columnas disponibles para aprovechar todo el ancho util de Fold, tablet o escritorio.
+ */
+internal fun partitionDateGroupsIntoColumns(
+    groups: List<DatedMatchGroup>,
+    columnCount: Int
+): List<List<DatedMatchGroup>> {
+    val safeCount = columnCount.coerceAtLeast(1)
+    if (groups.isEmpty()) return List(safeCount) { emptyList() }
+    if (safeCount == 1) return listOf(groups)
+
+    if (groups.size == 1) {
+        val single = groups.first()
+        if (single.matches.size <= 1) {
+            return List(safeCount) { index -> if (index == 0) listOf(single) else emptyList() }
+        }
+        return partitionMatchesIntoColumns(single.matches, safeCount).map { chunk ->
+            if (chunk.isEmpty()) emptyList()
+            else listOf(single.copy(matches = chunk, showDateHeader = true))
+        }
+    }
+
+    val columns = List(safeCount) { mutableListOf<DatedMatchGroup>() }
+    val matchCounts = IntArray(safeCount)
+
+    for (group in groups) {
+        var targetCol = 0
+        for (col in 1 until safeCount) {
+            if (matchCounts[col] < matchCounts[targetCol]) {
+                targetCol = col
+            }
+        }
+        columns[targetCol].add(group)
+        matchCounts[targetCol] += group.matches.size
+    }
+    return columns
 }
 
 /**
  * Reparte grupos diarios de partidos entre dos columnas equilibrando el total de encuentros.
- * Cuando todos los partidos pertenecen a una sola fecha con al menos dos cruces, divide esa
- * jornada entre ambas columnas para aprovechar todo el ancho util del Fold.
  */
 internal fun partitionDateGroupsForTwoColumns(
     groups: List<DatedMatchGroup>
 ): Pair<List<DatedMatchGroup>, List<DatedMatchGroup>> {
-    if (groups.isEmpty()) return emptyList<DatedMatchGroup>() to emptyList()
-    if (groups.size == 1) {
-        val single = groups.first()
-        if (single.matches.size <= 1) return listOf(single) to emptyList()
-        val (leftMatches, rightMatches) = partitionMatchesForTwoColumns(single.matches)
-        return listOf(single.copy(matches = leftMatches)) to
-            listOf(single.copy(matches = rightMatches, showDateHeader = true))
-    }
-
-    val left = mutableListOf<DatedMatchGroup>()
-    val right = mutableListOf<DatedMatchGroup>()
-    var leftCount = 0
-    var rightCount = 0
-
-    for (group in groups) {
-        if (leftCount <= rightCount) {
-            left.add(group)
-            leftCount += group.matches.size
-        } else {
-            right.add(group)
-            rightCount += group.matches.size
-        }
-    }
-    return left to right
+    val columns = partitionDateGroupsIntoColumns(groups, columnCount = 2)
+    return columns[0] to columns[1]
 }
 
 /**
@@ -109,6 +166,55 @@ internal fun leagueUsesFoldSecondaryPane(league: League, uiState: MatchesUiState
     if (league == League.DEBUG) return true
     if (!league.isVirtual && (league.hasStandings || league.knockoutBracketTeams > 0)) return true
     return uiState.standings.isNotEmpty() || uiState.groups.isNotEmpty() || uiState.radialBracket != null
+}
+
+/**
+ * Resuelve de forma declarativa cuantas columnas reciben partidos y que paneles secundarios se despliegan
+ * en tablet y escritorio sin condicionales especificos por liga.
+ *
+ * Cuando el torneo carece de tabla, eliminatorias o ambas en modo de 3 columnas, las columnas vacantes
+ * se sustituyen automaticamente con partidos para aprovechar todo el lienzo horizontal.
+ */
+internal fun resolveExpandedPanes(
+    league: League,
+    uiState: MatchesUiState,
+    totalColumns: Int
+): ExpandedPanePlan {
+    val safeColumns = totalColumns.coerceIn(1, 3)
+    if (safeColumns == 1) {
+        return ExpandedPanePlan(
+            matchColumns = 1,
+            showBracketPane = false,
+            showStandingsPane = false
+        )
+    }
+
+    val hasBracket = league == League.DEBUG ||
+        (!league.isVirtual && league.knockoutBracketTeams > 0) ||
+        uiState.radialBracket != null
+    val hasStandings = league == League.DEBUG ||
+        (!league.isVirtual && league.hasStandings) ||
+        uiState.standings.isNotEmpty() ||
+        uiState.groups.isNotEmpty()
+
+    return when (safeColumns) {
+        2 -> {
+            val hasSecondary = hasBracket || hasStandings
+            ExpandedPanePlan(
+                matchColumns = if (hasSecondary) 1 else 2,
+                showBracketPane = hasBracket,
+                showStandingsPane = hasStandings
+            )
+        }
+        else -> {
+            val secondaryCount = (if (hasBracket) 1 else 0) + (if (hasStandings) 1 else 0)
+            ExpandedPanePlan(
+                matchColumns = (3 - secondaryCount).coerceIn(1, 3),
+                showBracketPane = hasBracket,
+                showStandingsPane = hasStandings
+            )
+        }
+    }
 }
 
 /**
@@ -206,6 +312,7 @@ internal fun MatchesFoldDualPaneContent(
                     uiState = uiState,
                     startPadding = outerHorizontalPadding,
                     endPadding = UlamaTheme.spacing.none,
+                    bottomContentPadding = UlamaTheme.spacing.none,
                     onMatchClick = onMatchClick,
                     onManageFavorites = onManageFavorites,
                     onManageMyLeagues = onManageMyLeagues
@@ -219,12 +326,19 @@ internal fun MatchesFoldDualPaneContent(
                 uiState = uiState,
                 startPadding = UlamaTheme.spacing.none,
                 endPadding = outerHorizontalPadding,
+                bottomContentPadding = UlamaTheme.spacing.none,
                 modifier = Modifier
                     .width(foldPosture.rightPaneWidth)
                     .fillMaxHeight()
             )
         }
     } else {
+        val leftColumnWidth = (foldPosture.leftPaneWidth - outerHorizontalPadding).coerceAtLeast(0.dp)
+        val rightColumnWidth = (foldPosture.rightPaneWidth - outerHorizontalPadding).coerceAtLeast(0.dp)
+        val foldColumnWidths = remember(leftColumnWidth, rightColumnWidth) {
+            listOf(leftColumnWidth, rightColumnWidth)
+        }
+
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = 0,
@@ -239,17 +353,253 @@ internal fun MatchesFoldDualPaneContent(
             val pageMatches = uiState.matchesByFilter[pageFilter]
                 ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
 
-            TwoColumnMatchesPane(
+            MultiColumnMatchesPane(
                 league = league,
                 pageFilter = pageFilter,
                 matches = pageMatches,
                 uiState = uiState,
-                foldPosture = foldPosture,
-                outerHorizontalPadding = outerHorizontalPadding,
+                columnWidths = foldColumnWidths,
+                columnGap = foldPosture.hingeGutter,
+                startPadding = outerHorizontalPadding,
+                endPadding = outerHorizontalPadding,
+                bottomContentPadding = UlamaTheme.spacing.none,
                 onMatchClick = onMatchClick,
                 onManageFavorites = onManageFavorites,
                 onManageMyLeagues = onManageMyLeagues
             )
+        }
+    }
+}
+
+/**
+ * Contenedor adaptativo multipanel para tablet y computadora acompañado del riel izquierdo.
+ * En 3 columnas dedica paneles independientes a Partidos, Llaves Eliminatorias y Tabla de Posiciones,
+ * sustituyendo automaticamente cualquier panel ausente por columnas adicionales de partidos.
+ * En 2 columnas (tablet vertical o ventana dividida) conserva la ergonomia dual-pane con scroll independiente.
+ */
+@Composable
+internal fun MatchesExpandedMultiPaneContent(
+    league: League,
+    uiState: MatchesUiState,
+    windowLayout: UlamaWindowLayout,
+    pagerState: PagerState,
+    pagerSnapSpec: AnimationSpec<Float>,
+    bottomContentPadding: Dp,
+    onMatchClick: (Match) -> Unit,
+    onManageFavorites: () -> Unit,
+    onManageMyLeagues: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val totalColumns = windowLayout.paneCount.coerceIn(1, 3)
+    val paneGap = windowLayout.paneGap
+    val plan = remember(
+        league,
+        uiState.standings.isNotEmpty(),
+        uiState.groups.isNotEmpty(),
+        uiState.radialBracket != null,
+        totalColumns
+    ) {
+        resolveExpandedPanes(league = league, uiState = uiState, totalColumns = totalColumns)
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        when (totalColumns) {
+            1 -> {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 0,
+                    key = { TemporalFilter.entries[it].name },
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        snapAnimationSpec = pagerSnapSpec
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    val pageFilter = TemporalFilter.entries[page]
+                    val pageMatches = uiState.matchesByFilter[pageFilter]
+                        ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                    MatchesCompactPageContent(
+                        league = league,
+                        pageFilter = pageFilter,
+                        matches = pageMatches,
+                        uiState = uiState,
+                        horizontalContentPadding = UlamaTheme.spacing.none,
+                        bottomContentPadding = bottomContentPadding,
+                        onMatchClick = onMatchClick,
+                        onManageFavorites = onManageFavorites,
+                        onManageMyLeagues = onManageMyLeagues
+                    )
+                }
+            }
+
+            2 -> {
+                val colWidth = ((maxWidth - paneGap) / 2f).coerceAtLeast(0.dp)
+                val hasSecondary = plan.showBracketPane || plan.showStandingsPane
+
+                if (hasSecondary) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 0,
+                            key = { TemporalFilter.entries[it].name },
+                            flingBehavior = PagerDefaults.flingBehavior(
+                                state = pagerState,
+                                snapAnimationSpec = pagerSnapSpec
+                            ),
+                            modifier = Modifier
+                                .width(colWidth)
+                                .fillMaxHeight()
+                        ) { page ->
+                            val pageFilter = TemporalFilter.entries[page]
+                            val pageMatches = uiState.matchesByFilter[pageFilter]
+                                ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                            MatchesOnlyPane(
+                                league = league,
+                                pageFilter = pageFilter,
+                                matches = pageMatches,
+                                uiState = uiState,
+                                startPadding = UlamaTheme.spacing.none,
+                                endPadding = UlamaTheme.spacing.none,
+                                bottomContentPadding = bottomContentPadding,
+                                onMatchClick = onMatchClick,
+                                onManageFavorites = onManageFavorites,
+                                onManageMyLeagues = onManageMyLeagues
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(paneGap))
+
+                        StandingsAndBracketPane(
+                            league = league,
+                            uiState = uiState,
+                            startPadding = UlamaTheme.spacing.none,
+                            endPadding = UlamaTheme.spacing.none,
+                            bottomContentPadding = bottomContentPadding,
+                            modifier = Modifier
+                                .width(colWidth)
+                                .fillMaxHeight()
+                        )
+                    }
+                } else {
+                    val columnWidths = remember(colWidth) { listOf(colWidth, colWidth) }
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 0,
+                        key = { TemporalFilter.entries[it].name },
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = pagerSnapSpec
+                        ),
+                        modifier = Modifier.fillMaxSize()
+                    ) { page ->
+                        val pageFilter = TemporalFilter.entries[page]
+                        val pageMatches = uiState.matchesByFilter[pageFilter]
+                            ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                        MultiColumnMatchesPane(
+                            league = league,
+                            pageFilter = pageFilter,
+                            matches = pageMatches,
+                            uiState = uiState,
+                            columnWidths = columnWidths,
+                            columnGap = paneGap,
+                            startPadding = UlamaTheme.spacing.none,
+                            endPadding = UlamaTheme.spacing.none,
+                            bottomContentPadding = bottomContentPadding,
+                            onMatchClick = onMatchClick,
+                            onManageFavorites = onManageFavorites,
+                            onManageMyLeagues = onManageMyLeagues
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                // Calculamos el ancho exacto por columna para que 1, 2 o 3 columnas de partidos
+                // mantengan el mismo calibre que las columnas de Llaves y Tabla sin saltos visuales.
+                val colWidth = ((maxWidth - paneGap * 2) / 3f).coerceAtLeast(0.dp)
+                val matchesAreaWidth = colWidth * plan.matchColumns + paneGap * (plan.matchColumns - 1)
+                val matchColumnWidths = remember(colWidth, plan.matchColumns) {
+                    List(plan.matchColumns) { colWidth }
+                }
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 0,
+                        key = { TemporalFilter.entries[it].name },
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = pagerSnapSpec
+                        ),
+                        modifier = Modifier
+                            .width(matchesAreaWidth)
+                            .fillMaxHeight()
+                    ) { page ->
+                        val pageFilter = TemporalFilter.entries[page]
+                        val pageMatches = uiState.matchesByFilter[pageFilter]
+                            ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                        if (plan.matchColumns == 1) {
+                            MatchesOnlyPane(
+                                league = league,
+                                pageFilter = pageFilter,
+                                matches = pageMatches,
+                                uiState = uiState,
+                                startPadding = UlamaTheme.spacing.none,
+                                endPadding = UlamaTheme.spacing.none,
+                                bottomContentPadding = bottomContentPadding,
+                                onMatchClick = onMatchClick,
+                                onManageFavorites = onManageFavorites,
+                                onManageMyLeagues = onManageMyLeagues
+                            )
+                        } else {
+                            MultiColumnMatchesPane(
+                                league = league,
+                                pageFilter = pageFilter,
+                                matches = pageMatches,
+                                uiState = uiState,
+                                columnWidths = matchColumnWidths,
+                                columnGap = paneGap,
+                                startPadding = UlamaTheme.spacing.none,
+                                endPadding = UlamaTheme.spacing.none,
+                                bottomContentPadding = bottomContentPadding,
+                                onMatchClick = onMatchClick,
+                                onManageFavorites = onManageFavorites,
+                                onManageMyLeagues = onManageMyLeagues
+                            )
+                        }
+                    }
+
+                    if (plan.showBracketPane) {
+                        Spacer(modifier = Modifier.width(paneGap))
+
+                        BracketOnlyPane(
+                            league = league,
+                            uiState = uiState,
+                            bottomContentPadding = bottomContentPadding,
+                            modifier = Modifier
+                                .width(colWidth)
+                                .fillMaxHeight()
+                        )
+                    }
+
+                    if (plan.showStandingsPane) {
+                        Spacer(modifier = Modifier.width(paneGap))
+
+                        StandingsOnlyPane(
+                            league = league,
+                            uiState = uiState,
+                            bottomContentPadding = bottomContentPadding,
+                            modifier = Modifier
+                                .width(colWidth)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -262,6 +612,7 @@ private fun MatchesOnlyPane(
     uiState: MatchesUiState,
     startPadding: Dp,
     endPadding: Dp,
+    bottomContentPadding: Dp,
     onMatchClick: (Match) -> Unit,
     onManageFavorites: () -> Unit,
     onManageMyLeagues: () -> Unit
@@ -276,7 +627,7 @@ private fun MatchesOnlyPane(
             start = startPadding,
             end = endPadding,
             top = UlamaTheme.spacing.listTopPadding,
-            bottom = UlamaTheme.spacing.listBottomPadding
+            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
         )
     ) {
         matchCardsSection(
@@ -298,6 +649,7 @@ private fun StandingsAndBracketPane(
     uiState: MatchesUiState,
     startPadding: Dp,
     endPadding: Dp,
+    bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
     val bracketTitle = stringResource(league.bracketTitleRes)
@@ -320,7 +672,7 @@ private fun StandingsAndBracketPane(
             start = startPadding,
             end = endPadding,
             top = UlamaTheme.spacing.listTopPadding,
-            bottom = UlamaTheme.spacing.listBottomPadding
+            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
         )
     ) {
         standingsAndBracketSection(
@@ -332,39 +684,98 @@ private fun StandingsAndBracketPane(
 }
 
 /**
- * Distribuye los partidos en dos columnas respetando el canal central del pliegue
- * para competiciones sin tabla ni llaves eliminatorias.
+ * Panel dedicado para llaves eliminatorias en formato de 3 columnas.
+ * Centra verticalmente el cuadro cuando cabe en la altura disponible y permite scroll natural
+ * en cuadros extensos de 32 equipos o en la coleccion de pruebas Debug.
  */
 @Composable
-private fun TwoColumnMatchesPane(
+private fun BracketOnlyPane(
+    league: League,
+    uiState: MatchesUiState,
+    bottomContentPadding: Dp,
+    modifier: Modifier = Modifier
+) {
+    val bracketTitle = stringResource(league.bracketTitleRes)
+
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing, Alignment.CenterVertically),
+        contentPadding = PaddingValues(
+            top = UlamaTheme.spacing.listTopPadding,
+            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
+        )
+    ) {
+        bracketOnlySection(
+            league = league,
+            uiState = uiState,
+            bracketTitle = bracketTitle
+        )
+    }
+}
+
+/**
+ * Panel dedicado para tabla general y tablas de grupos en formato de 3 columnas.
+ */
+@Composable
+private fun StandingsOnlyPane(
+    league: League,
+    uiState: MatchesUiState,
+    bottomContentPadding: Dp,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
+        contentPadding = PaddingValues(
+            top = UlamaTheme.spacing.listTopPadding,
+            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
+        )
+    ) {
+        standingsOnlySection(
+            league = league,
+            uiState = uiState
+        )
+    }
+}
+
+/**
+ * Distribuye los partidos en 2 o 3 columnas con anchos exactos y separacion uniforme.
+ * Compartido entre Fold (alrededor de la bisagra) y tablet o computadora (2 o 3 columnas iguales).
+ */
+@Composable
+private fun MultiColumnMatchesPane(
     league: League,
     pageFilter: TemporalFilter,
     matches: List<Match>,
     uiState: MatchesUiState,
-    foldPosture: FoldPosture,
-    outerHorizontalPadding: Dp,
+    columnWidths: List<Dp>,
+    columnGap: Dp,
+    startPadding: Dp,
+    endPadding: Dp,
+    bottomContentPadding: Dp,
     onMatchClick: (Match) -> Unit,
     onManageFavorites: () -> Unit,
     onManageMyLeagues: () -> Unit
 ) {
+    val columnCount = columnWidths.size.coerceAtLeast(1)
     val isGroupedFilter = pageFilter == TemporalFilter.PAST || pageFilter == TemporalFilter.UPCOMING
     val groupedMatches = rememberGroupedMatches(matches = matches, pageFilter = pageFilter)
-    val leftColumnWidth = (foldPosture.leftPaneWidth - outerHorizontalPadding).coerceAtLeast(0.dp)
-    val rightColumnWidth = (foldPosture.rightPaneWidth - outerHorizontalPadding).coerceAtLeast(0.dp)
 
     LazyColumn(
         state = rememberLazyListState(),
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
         contentPadding = PaddingValues(
-            start = outerHorizontalPadding,
-            end = outerHorizontalPadding,
+            start = startPadding,
+            end = endPadding,
             top = UlamaTheme.spacing.listTopPadding,
-            bottom = UlamaTheme.spacing.listBottomPadding
+            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
         )
     ) {
         if (matches.isEmpty()) {
-            item(key = "fold_empty_matches_card", contentType = "empty_matches_card") {
+            item(key = "multi_col_empty_matches_card", contentType = "empty_matches_card") {
                 Box(
                     contentAlignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxWidth()
@@ -381,63 +792,48 @@ private fun TwoColumnMatchesPane(
                 }
             }
         } else if (isGroupedFilter) {
-            item(key = "fold_two_col_grouped_${pageFilter.name}", contentType = "two_col_grouped") {
-                val (leftGroups, rightGroups) = remember(groupedMatches) {
-                    partitionDateGroupsForTwoColumns(groupedMatches)
+            item(key = "multi_col_${columnCount}_grouped_${pageFilter.name}", contentType = "multi_col_grouped") {
+                val columnGroups = remember(groupedMatches, columnCount) {
+                    partitionDateGroupsIntoColumns(groupedMatches, columnCount)
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
-                        modifier = Modifier.width(leftColumnWidth)
-                    ) {
-                        leftGroups.forEach { group ->
-                            DatedMatchesColumnBlock(
-                                group = group,
-                                showLeagueBadge = league.isVirtual,
-                                onMatchClick = onMatchClick
-                            )
+                    columnGroups.forEachIndexed { index, groupsForColumn ->
+                        if (index > 0) {
+                            Spacer(modifier = Modifier.width(columnGap))
                         }
-                    }
-
-                    Spacer(modifier = Modifier.width(foldPosture.hingeGutter))
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
-                        modifier = Modifier.width(rightColumnWidth)
-                    ) {
-                        rightGroups.forEach { group ->
-                            DatedMatchesColumnBlock(
-                                group = group,
-                                showLeagueBadge = league.isVirtual,
-                                onMatchClick = onMatchClick
-                            )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
+                            modifier = Modifier.width(columnWidths[index])
+                        ) {
+                            groupsForColumn.forEach { group ->
+                                DatedMatchesColumnBlock(
+                                    group = group,
+                                    showLeagueBadge = league.isVirtual,
+                                    onMatchClick = onMatchClick
+                                )
+                            }
                         }
                     }
                 }
             }
         } else {
-            item(key = "fold_two_col_flat_${pageFilter.name}", contentType = "two_col_flat") {
-                val (leftMatches, rightMatches) = remember(matches) {
-                    partitionMatchesForTwoColumns(matches)
+            item(key = "multi_col_${columnCount}_flat_${pageFilter.name}", contentType = "multi_col_flat") {
+                val columnMatches = remember(matches, columnCount) {
+                    partitionMatchesIntoColumns(matches, columnCount)
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.width(leftColumnWidth)) {
-                        MatchesGroupCard(
-                            matches = leftMatches,
-                            onMatchClick = onMatchClick,
-                            showLeagueBadge = league.isVirtual
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(foldPosture.hingeGutter))
-
-                    Box(modifier = Modifier.width(rightColumnWidth)) {
-                        if (rightMatches.isNotEmpty()) {
-                            MatchesGroupCard(
-                                matches = rightMatches,
-                                onMatchClick = onMatchClick,
-                                showLeagueBadge = league.isVirtual
-                            )
+                    columnMatches.forEachIndexed { index, matchesForColumn ->
+                        if (index > 0) {
+                            Spacer(modifier = Modifier.width(columnGap))
+                        }
+                        Box(modifier = Modifier.width(columnWidths[index])) {
+                            if (matchesForColumn.isNotEmpty()) {
+                                MatchesGroupCard(
+                                    matches = matchesForColumn,
+                                    onMatchClick = onMatchClick,
+                                    showLeagueBadge = league.isVirtual
+                                )
+                            }
                         }
                     }
                 }
@@ -536,25 +932,10 @@ private fun LazyListScope.matchCardsSection(
     }
 }
 
-private fun LazyListScope.standingsAndBracketSection(
+private fun LazyListScope.standingsOnlySection(
     league: League,
-    uiState: MatchesUiState,
-    bracketTitle: String
+    uiState: MatchesUiState
 ) {
-    val isDebug = league == League.DEBUG
-    val bracket = uiState.radialBracket
-
-    // Si la competicion real tiene cruces programados en ESPN, el cuadro de eliminatorias
-    // se posiciona prioritariamente arriba de la tabla general y los grupos.
-    if (!isDebug && bracket != null && bracket.hasAnyScheduledMatch) {
-        item(key = "radial_bracket_active", contentType = "radial_bracket") {
-            RadialKnockoutBracket(
-                tree = bracket,
-                title = bracketTitle
-            )
-        }
-    }
-
     if (uiState.standings.isNotEmpty()) {
         item(key = "standings_table", contentType = "standings_table") {
             StandingsTable(
@@ -584,6 +965,50 @@ private fun LazyListScope.standingsAndBracketSection(
             )
         }
     }
+}
+
+private fun LazyListScope.bracketOnlySection(
+    league: League,
+    uiState: MatchesUiState,
+    bracketTitle: String
+) {
+    val isDebug = league == League.DEBUG
+    val bracket = uiState.radialBracket
+
+    if (!isDebug && bracket != null) {
+        item(key = "radial_bracket_dedicated", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = bracket,
+                title = bracketTitle
+            )
+        }
+    }
+
+    if (isDebug) {
+        debugBracketsSection(uiState = uiState)
+    }
+}
+
+private fun LazyListScope.standingsAndBracketSection(
+    league: League,
+    uiState: MatchesUiState,
+    bracketTitle: String
+) {
+    val isDebug = league == League.DEBUG
+    val bracket = uiState.radialBracket
+
+    // Si la competicion real tiene cruces programados en ESPN, el cuadro de eliminatorias
+    // se posiciona prioritariamente arriba de la tabla general y los grupos.
+    if (!isDebug && bracket != null && bracket.hasAnyScheduledMatch) {
+        item(key = "radial_bracket_active", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = bracket,
+                title = bracketTitle
+            )
+        }
+    }
+
+    standingsOnlySection(league = league, uiState = uiState)
 
     // Si la competicion real no tiene cruces programados aun, el cuadro vacio
     // se despliega al pie de la tabla y los grupos en espera de clasificados oficiales.
@@ -598,37 +1023,41 @@ private fun LazyListScope.standingsAndBracketSection(
 
     // En modo DEBUG se exponen los cuadros de desarrollo secuenciales
     if (isDebug) {
-        uiState.radialBracket32?.let { bracket32 ->
-            item(key = "radial_bracket_32", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = bracket32,
-                    title = stringResource(R.string.title_radial_bracket_32)
-                )
-            }
+        debugBracketsSection(uiState = uiState)
+    }
+}
+
+private fun LazyListScope.debugBracketsSection(uiState: MatchesUiState) {
+    uiState.radialBracket32?.let { bracket32 ->
+        item(key = "radial_bracket_32", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = bracket32,
+                title = stringResource(R.string.title_radial_bracket_32)
+            )
         }
-        bracket?.let { b ->
-            item(key = "radial_bracket_completed", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = b,
-                    title = stringResource(R.string.title_radial_bracket_completed)
-                )
-            }
+    }
+    uiState.radialBracket?.let { b ->
+        item(key = "radial_bracket_completed", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = b,
+                title = stringResource(R.string.title_radial_bracket_completed)
+            )
         }
-        uiState.radialBracketSemis?.let { bracketSemis ->
-            item(key = "radial_bracket_semis", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = bracketSemis,
-                    title = stringResource(R.string.title_radial_bracket_semis)
-                )
-            }
+    }
+    uiState.radialBracketSemis?.let { bracketSemis ->
+        item(key = "radial_bracket_semis", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = bracketSemis,
+                title = stringResource(R.string.title_radial_bracket_semis)
+            )
         }
-        uiState.radialBracketEmpty?.let { bracketEmpty ->
-            item(key = "radial_bracket_empty", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = bracketEmpty,
-                    title = stringResource(R.string.title_radial_bracket_empty)
-                )
-            }
+    }
+    uiState.radialBracketEmpty?.let { bracketEmpty ->
+        item(key = "radial_bracket_empty", contentType = "radial_bracket") {
+            RadialKnockoutBracket(
+                tree = bracketEmpty,
+                title = stringResource(R.string.title_radial_bracket_empty)
+            )
         }
     }
 }
