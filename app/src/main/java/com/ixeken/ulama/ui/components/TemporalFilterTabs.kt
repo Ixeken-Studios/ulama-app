@@ -23,6 +23,7 @@ fun TemporalFilterTabs(
         selectedItem = selectedFilter,
         onItemSelected = onFilterSelected,
         label = { stringResource(it.titleRes) },
+        iconRes = TemporalFilter::iconRes,
         modifier = modifier
     )
 }
