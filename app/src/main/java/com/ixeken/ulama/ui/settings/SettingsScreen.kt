@@ -3170,7 +3170,7 @@ private fun AboutFeatureItemCard(
 }
 
 /**
- * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.3.0.
+ * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.4.0.
  */
 @Composable
 private fun ChangelogBottomSheet(
@@ -3178,6 +3178,7 @@ private fun ChangelogBottomSheet(
 ) {
     val restRadius = UlamaTheme.shapes.cardRestRadius
     val innerRadius = UlamaTheme.shapes.cardConnectedInnerRadius
+    val singleShape = remember(restRadius) { RoundedCornerShape(restRadius) }
     val topShape = remember(restRadius, innerRadius) {
         RoundedCornerShape(
             topStart = restRadius,
@@ -3205,9 +3206,10 @@ private fun ChangelogBottomSheet(
             modifier = Modifier.fillMaxWidth()
         ) {
             changelogFeatureEntries.forEachIndexed { index, (titleRes, descRes, iconRes) ->
-                val shape = when (index) {
-                    0 -> topShape
-                    changelogFeatureEntries.lastIndex -> bottomShape
+                val shape = when {
+                    changelogFeatureEntries.size == 1 -> singleShape
+                    index == 0 -> topShape
+                    index == changelogFeatureEntries.lastIndex -> bottomShape
                     else -> middleShape
                 }
                 AboutFeatureItemCard(

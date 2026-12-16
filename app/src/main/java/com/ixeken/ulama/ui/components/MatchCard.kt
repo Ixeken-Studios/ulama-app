@@ -505,6 +505,22 @@ fun Match.localizedSeriesTitle(): String? {
             stringResource(R.string.round_second_stage)
         lower == "third stage" || lower == "third-stage" ->
             stringResource(R.string.round_third_stage)
+        lower == "preliminary-round" || lower == "preliminary round" ->
+            stringResource(R.string.round_preliminary)
+        lower == "qualifying-round" || lower == "qualifying round" ->
+            stringResource(R.string.round_qualifying)
+        lower == "first-round" || lower == "first round" ->
+            stringResource(R.string.round_first_round_proper)
+        lower == "second-round" || lower == "second round" ->
+            stringResource(R.string.round_second_round)
+        lower == "third-round" || lower == "third round" ->
+            stringResource(R.string.round_third_round)
+        lower == "fourth-round" || lower == "fourth round" ->
+            stringResource(R.string.round_fourth_round)
+        lower == "fifth-round" || lower == "fifth round" ->
+            stringResource(R.string.round_fifth_round)
+        lower == "sixth-round" || lower == "sixth round" ->
+            stringResource(R.string.round_sixth_round)
         lower == "playoff series" ->
             stringResource(R.string.round_first_round)
         lower.contains("knockout") && lower.contains("playoff") ->

@@ -38,6 +38,7 @@ enum class League(
     val groupCutoffs: List<TableCutoff> = emptyList(),
     val groupLegend: List<TableLegendEntry> = emptyList(),
     val mergeStandingsGroups: Boolean = false,
+    val firstBracketRoundNumber: Int? = null,
     @param:DrawableRes val lightLogoRes: Int? = null,
     @param:DrawableRes val darkLogoRes: Int? = null
 ) {
@@ -161,6 +162,18 @@ enum class League(
             TableLegendEntry(rangeText = "1-2", labelRes = R.string.legend_quarterfinals_direct)
         )
     ),
+    CARABAO_CUP(
+        code = "eng.league_cup",
+        nameRes = R.string.league_eng_league_cup,
+        lightLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500/41.png",
+        darkLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/41.png",
+        region = LeagueRegion.EUROPE,
+        subRegionRes = R.string.subregion_england,
+        isTournament = true,
+        knockoutBracketTeams = 32,
+        hasStandings = false,
+        firstBracketRoundNumber = 3
+    ),
     CHAMPIONS_LEAGUE(
         code = "uefa.champions",
         nameRes = R.string.league_uefa_champions,
@@ -215,6 +228,17 @@ enum class League(
             TableLegendEntry(rangeText = "9-24", labelRes = R.string.legend_playoff_round)
         )
     ),
+    COPA_DEL_REY(
+        code = "esp.copa_del_rey",
+        nameRes = R.string.league_esp_copa_del_rey,
+        lightLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500/80.png",
+        darkLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/80.png",
+        region = LeagueRegion.EUROPE,
+        subRegionRes = R.string.subregion_spain,
+        isTournament = true,
+        knockoutBracketTeams = 32,
+        hasStandings = false
+    ),
     EREDIVISIE(
         code = "ned.1",
         nameRes = R.string.league_ned_1,
@@ -254,6 +278,18 @@ enum class League(
             TableLegendEntry(rangeText = "1-8", labelRes = R.string.legend_round_of_16),
             TableLegendEntry(rangeText = "9-24", labelRes = R.string.legend_playoff_round)
         )
+    ),
+    FA_CUP(
+        code = "eng.fa",
+        nameRes = R.string.league_eng_fa,
+        lightLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500/40.png",
+        darkLogoUrl = "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/40.png",
+        region = LeagueRegion.EUROPE,
+        subRegionRes = R.string.subregion_england,
+        isTournament = true,
+        knockoutBracketTeams = 32,
+        hasStandings = false,
+        firstBracketRoundNumber = 4
     ),
     LA_LIGA(
         code = "esp.1",

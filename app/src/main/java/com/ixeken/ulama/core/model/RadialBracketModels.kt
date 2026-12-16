@@ -294,7 +294,8 @@ object RadialBracketBuilder {
 
         val groupedByRound = knockoutMatches
             .mapNotNull { match ->
-                val rIdx = normalizeRoundIndex(match.seriesTitle, totalTeams) ?: return@mapNotNull null
+                val rIdx = normalizeRoundIndex(match.seriesTitle, totalTeams, league.firstBracketRoundNumber)
+                    ?: return@mapNotNull null
                 rIdx to match
             }
             .groupBy({ it.first }, { it.second })
@@ -431,9 +432,22 @@ object RadialBracketBuilder {
         }.getOrDefault(true)
     }
 
-    internal fun normalizeRoundIndex(seriesTitle: String?, totalTeams: Int): Int? {
+    internal fun normalizeRoundIndex(
+        seriesTitle: String?,
+        totalTeams: Int,
+        firstBracketRoundNumber: Int? = null
+    ): Int? {
         val title = seriesTitle?.lowercase().orEmpty()
         if (title.isBlank()) return null
+
+        val numberedRound = parseNumberedRound(title)
+        if (numberedRound != null) {
+            val startRound = firstBracketRoundNumber ?: return null
+            val totalRounds = Integer.numberOfTrailingZeros(totalTeams).takeIf { it >= 3 } ?: return null
+            val earlySlotsCount = totalRounds - 3
+            val offset = numberedRound - startRound
+            return if (offset in 0 until earlySlotsCount) offset else null
+        }
 
         if (title.contains("playoff series") || title == "round-one" || title == "round one") {
             return if (totalTeams == 16) 0 else null
@@ -598,8 +612,8 @@ object RadialBracketBuilder {
             explicitSeriesWinner != null -> explicitSeriesWinner
             numericScoreA != null && numericScoreB != null && numericScoreA > numericScoreB -> teamAInfo.id
             numericScoreA != null && numericScoreB != null && numericScoreB > numericScoreA -> teamBInfo.id
-            latestMatch.homeTeam.isWinner -> latestMatch.homeTeam.id
-            latestMatch.awayTeam.isWinner -> latestMatch.awayTeam.id
+            latestMatch.isHomeWinner -> latestMatch.homeTeam.id
+            latestMatch.isAwayWinner -> latestMatch.awayTeam.id
             else -> null
         }
 
@@ -649,5 +663,21 @@ object RadialBracketBuilder {
             winnerTeamId = resolvedWinnerId,
             statusText = statusText
         )
+    }
+}
+
+/**
+ * Resuelve el numero ordinal de rondas numeradas en copas domesticas (1..6) soportando guiones o espacios.
+ */
+internal fun parseNumberedRound(seriesTitle: String?): Int? {
+    val normalized = seriesTitle?.trim()?.lowercase()?.replace('-', ' ') ?: return null
+    return when (normalized) {
+        "first round" -> 1
+        "second round" -> 2
+        "third round" -> 3
+        "fourth round" -> 4
+        "fifth round" -> 5
+        "sixth round" -> 6
+        else -> null
     }
 }

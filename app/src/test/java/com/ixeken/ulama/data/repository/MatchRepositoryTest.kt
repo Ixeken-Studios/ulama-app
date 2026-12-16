@@ -3175,6 +3175,175 @@ class MatchRepositoryTest {
         org.junit.Assert.assertFalse(detail.shootout?.awayKicks?.single()?.didScore == true)
         assertEquals("Player Two", detail.shootout?.awayKicks?.single()?.playerName)
     }
+
+    @Test
+    fun getMatches_crossYearTournament_fetchesActiveSeasonStartYearAndFiltersPriorEdition() = runBlocking {
+        val currentYear = LocalDate.now(ZoneId.systemDefault()).year
+        val priorYear = currentYear - 1
+        val seasonStart = "$priorYear-07-01T04:00Z"
+        val queriedDates = mutableListOf<String?>()
+
+        val api = object : EspnApiService {
+            override suspend fun getScoreboard(
+                league: String,
+                dates: String?,
+                limit: Int?,
+                cacheControl: String?
+            ): EspnScoreboardResponse {
+                queriedDates.add(dates)
+                return when (dates) {
+                    currentYear.toString() -> EspnScoreboardResponse(
+                        leagues = listOf(
+                            EspnLeagueCalendarDto(
+                                season = EspnLeagueSeasonDto(
+                                    year = priorYear,
+                                    startDate = seasonStart,
+                                    endDate = "$currentYear-07-01T03:59Z"
+                                )
+                            )
+                        ),
+                        events = listOf(
+                            EspnEventDto(
+                                id = "r16_current",
+                                date = "$currentYear-01-14T20:00Z",
+                                season = EspnSeasonDto(year = priorYear, slug = "round-of-16"),
+                                competitions = listOf(
+                                    EspnCompetitionDto(
+                                        id = "r16_current",
+                                        competitors = listOf(
+                                            EspnCompetitorDto(id = "83", homeAway = "home", team = EspnTeamDto(id = "83", name = "Barcelona")),
+                                            EspnCompetitorDto(id = "86", homeAway = "away", team = EspnTeamDto(id = "86", name = "Real Madrid"))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                    priorYear.toString() -> EspnScoreboardResponse(
+                        events = listOf(
+                            EspnEventDto(
+                                id = "old_edition",
+                                date = "$priorYear-04-26T20:00Z",
+                                season = EspnSeasonDto(year = priorYear - 1, slug = "final"),
+                                competitions = listOf(
+                                    EspnCompetitionDto(
+                                        id = "old_edition",
+                                        competitors = listOf(
+                                            EspnCompetitorDto(id = "83", homeAway = "home", team = EspnTeamDto(id = "83", name = "Barcelona")),
+                                            EspnCompetitorDto(id = "86", homeAway = "away", team = EspnTeamDto(id = "86", name = "Real Madrid"))
+                                        )
+                                    )
+                                )
+                            ),
+                            EspnEventDto(
+                                id = "r32_prior_year",
+                                date = "$priorYear-12-16T20:00Z",
+                                season = EspnSeasonDto(year = priorYear, slug = "round-of-32"),
+                                competitions = listOf(
+                                    EspnCompetitionDto(
+                                        id = "r32_prior_year",
+                                        competitors = listOf(
+                                            EspnCompetitorDto(id = "83", homeAway = "home", team = EspnTeamDto(id = "83", name = "Barcelona")),
+                                            EspnCompetitorDto(id = "901", homeAway = "away", team = EspnTeamDto(id = "901", name = "Guadalajara"))
+                                        )
+                                    )
+                                )
+                            ),
+                            EspnEventDto(
+                                id = "second_round_prior",
+                                date = "$priorYear-12-02T19:00Z",
+                                season = EspnSeasonDto(year = priorYear, slug = "second-round"),
+                                competitions = listOf(
+                                    EspnCompetitionDto(
+                                        id = "second_round_prior",
+                                        competitors = listOf(
+                                            EspnCompetitorDto(id = "901", homeAway = "home", team = EspnTeamDto(id = "901", name = "Guadalajara")),
+                                            EspnCompetitorDto(id = "902", homeAway = "away", team = EspnTeamDto(id = "902", name = "Ceuta"))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                    else -> EspnScoreboardResponse()
+                }
+            }
+
+            override suspend fun getStandings(league: String, cacheControl: String?) = EspnStandingsResponse()
+            override suspend fun getMatchSummary(league: String, eventId: String, cacheControl: String?) =
+                com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse()
+        }
+
+        val repo = MatchRepositoryImpl(api, Dispatchers.Unconfined)
+        val matches = repo.getMatches(League.COPA_DEL_REY, forceRefresh = true).getOrThrow()
+
+        assertEquals(listOf(currentYear.toString(), priorYear.toString()), queriedDates)
+        assertEquals(listOf("second_round_prior", "r32_prior_year", "r16_current"), matches.map { it.id })
+        assertEquals("second-round", matches[0].seriesTitle)
+        assertEquals("round-of-32", matches[1].seriesTitle)
+        assertEquals("round-of-16", matches[2].seriesTitle)
+    }
+
+    @Test
+    fun getMatches_numberedCupRounds_mapsPreliminaryAndThirdThroughFifthRoundsUniversally() = runBlocking {
+        val currentYear = LocalDate.now(ZoneId.systemDefault()).year
+        val api = object : EspnApiService {
+            override suspend fun getScoreboard(
+                league: String,
+                dates: String?,
+                limit: Int?,
+                cacheControl: String?
+            ): EspnScoreboardResponse {
+                fun event(id: String, slug: String, date: String) = EspnEventDto(
+                    id = id,
+                    date = date,
+                    season = EspnSeasonDto(year = currentYear, slug = slug),
+                    competitions = listOf(
+                        EspnCompetitionDto(
+                            id = id,
+                            competitors = listOf(
+                                EspnCompetitorDto(id = "359", homeAway = "home", team = EspnTeamDto(id = "359", name = "Arsenal")),
+                                EspnCompetitorDto(id = "363", homeAway = "away", team = EspnTeamDto(id = "363", name = "Chelsea"))
+                            )
+                        )
+                    )
+                )
+                return EspnScoreboardResponse(
+                    leagues = listOf(
+                        EspnLeagueCalendarDto(
+                            season = EspnLeagueSeasonDto(
+                                year = currentYear,
+                                startDate = "$currentYear-06-01T04:00Z",
+                                endDate = "${currentYear + 1}-06-01T03:59Z"
+                            )
+                        )
+                    ),
+                    events = listOf(
+                        event("p", "preliminary-round", "$currentYear-08-01T14:00Z"),
+                        event("r3", "third-round", "$currentYear-09-08T18:45Z"),
+                        event("r4", "fourth-round", "$currentYear-10-27T19:45Z"),
+                        event("r5", "fifth-round", "$currentYear-11-18T19:45Z")
+                    )
+                )
+            }
+
+            override suspend fun getStandings(league: String, cacheControl: String?) = EspnStandingsResponse()
+            override suspend fun getMatchSummary(league: String, eventId: String, cacheControl: String?) =
+                com.ixeken.ulama.data.espn.model.EspnMatchSummaryResponse()
+        }
+
+        val repo = MatchRepositoryImpl(api, Dispatchers.Unconfined)
+        val matches = repo.getMatches(League.FA_CUP, forceRefresh = true).getOrThrow()
+
+        assertEquals(
+            listOf("preliminary-round", "third-round", "fourth-round", "fifth-round"),
+            matches.map { it.seriesTitle }
+        )
+        org.junit.Assert.assertFalse(matches[0].isKnockout)
+        org.junit.Assert.assertFalse(matches[1].isKnockout)
+        assertTrue(matches[2].isKnockout)
+        assertTrue(matches[3].isKnockout)
+    }
 }
 
 

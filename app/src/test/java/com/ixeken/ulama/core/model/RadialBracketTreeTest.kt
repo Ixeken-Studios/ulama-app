@@ -980,6 +980,109 @@ class RadialBracketTreeTest {
         assertEquals(tree.rounds[1].matches[1].id, tree.getParentMatch(0, 1)?.id)
     }
 
+    @Test
+    fun radialBracketBuilder_copaDelReyMixedFormat_builds32TeamBracketWithTwoLeggedSemisAndExcludesEarlyRounds() {
+        val finished = MatchStatus(MatchState.FINISHED, "FT", "FT", isCompleted = true)
+        fun team(id: String, score: Int, winner: Boolean, shootout: Int? = null) = Team(
+            id = id,
+            name = "Club $id",
+            shortName = "C$id",
+            abbreviation = "C$id",
+            logoUrl = "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png",
+            isHome = false,
+            score = score,
+            isWinner = winner,
+            shootoutScore = shootout
+        )
+
+        val early1 = Match("e1", "2026-10-28T19:00Z", team("901", 1, true), team("902", 0, false), finished, null, League.COPA_DEL_REY, seriesTitle = "first-round")
+        val early2 = Match("e2", "2026-12-02T19:00Z", team("901", 0, false), team("83", 3, true), finished, null, League.COPA_DEL_REY, seriesTitle = "second-round")
+        org.junit.Assert.assertFalse(early1.isKnockout)
+        org.junit.Assert.assertFalse(early2.isKnockout)
+
+        val r32 = Match("r32", "2026-12-16T20:00Z", team("83", 2, true), team("903", 0, false), finished, null, League.COPA_DEL_REY, seriesTitle = "round-of-32")
+        val r16 = Match("r16", "2027-01-14T20:00Z", team("83", 1, true, shootout = 4), team("904", 1, false, shootout = 3), finished, null, League.COPA_DEL_REY, seriesTitle = "round-of-16")
+        val qf = Match("qf", "2027-01-28T20:00Z", team("83", 3, true), team("905", 1, false), finished, null, League.COPA_DEL_REY, seriesTitle = "quarterfinals")
+        val sfLeg1 = Match("sf1", "2027-02-25T20:30Z", team("83", 4, false), team("1068", 4, false), finished, null, League.COPA_DEL_REY, seriesTitle = "Semifinals", legNumber = 1, isSeriesCompleted = false)
+        val sfLeg2 = Match("sf2", "2027-03-25T20:30Z", team("1068", 0, false), team("83", 1, true), finished, null, League.COPA_DEL_REY, seriesTitle = "Semifinals", legNumber = 2, aggregateHomeScore = 4, aggregateAwayScore = 5, isSeriesCompleted = true, seriesWinnerTeamId = "83")
+        val finalMatch = Match("fin", "2027-04-25T20:00Z", team("83", 2, true), team("86", 1, false), finished, null, League.COPA_DEL_REY, seriesTitle = "final")
+
+        val tree = RadialBracketBuilder.build(
+            matches = listOf(early1, early2, r32, r16, qf, sfLeg1, sfLeg2, finalMatch),
+            league = League.COPA_DEL_REY
+        )!!
+
+        assertEquals(32, tree.totalTeams)
+        assertEquals(5, tree.totalRounds)
+        assertNull(tree.thirdPlaceMatch)
+        assertEquals("83", tree.champion?.id)
+        val semiSlot = tree.rounds[3].matches.first { it.containsTeam("83") }
+        assertEquals("5", semiSlot.teamA?.score)
+        assertEquals("4", semiSlot.teamB?.score)
+        assertEquals("83", semiSlot.winnerTeamId)
+        assertTrue(tree.rounds[0].matches.any { it.containsTeam("83") })
+        assertTrue(tree.rounds[1].matches.any { it.containsTeam("83") })
+        assertTrue(tree.rounds[2].matches.any { it.containsTeam("83") })
+    }
+
+    @Test
+    fun radialBracketBuilder_numberedRoundsDisambiguateFaCupAndCarabaoCupDeclaratively() {
+        val finished = MatchStatus(MatchState.FINISHED, "FT", "FT", isCompleted = true)
+        fun team(id: String, score: Int, winner: Boolean) = Team(
+            id = id,
+            name = "Club $id",
+            shortName = "C$id",
+            abbreviation = "C$id",
+            logoUrl = "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png",
+            isHome = false,
+            score = score,
+            isWinner = winner
+        )
+
+        // FA Cup: third-round (64) excluida, fourth-round = R32 (0), fifth-round = R16 (1)
+        val faEarly3 = Match("fa3", "2027-01-10T15:00Z", team("359", 2, true), team("400", 0, false), finished, null, League.FA_CUP, seriesTitle = "third-round")
+        val faR4 = Match("fa4", "2027-02-14T15:00Z", team("359", 3, true), team("401", 1, false), finished, null, League.FA_CUP, seriesTitle = "fourth-round")
+        val faR5 = Match("fa5", "2027-03-07T15:00Z", team("359", 1, true), team("402", 0, false), finished, null, League.FA_CUP, seriesTitle = "fifth-round")
+        val faQf = Match("fa6", "2027-04-04T15:00Z", team("359", 2, true), team("403", 1, false), finished, null, League.FA_CUP, seriesTitle = "quarterfinals")
+        val faSf = Match("fa7", "2027-04-25T15:00Z", team("359", 2, true), team("363", 0, false), finished, null, League.FA_CUP, seriesTitle = "semifinals")
+        val faFin = Match("fa8", "2027-05-22T15:00Z", team("359", 1, true), team("382", 0, false), finished, null, League.FA_CUP, seriesTitle = "final")
+
+        org.junit.Assert.assertFalse(faEarly3.isKnockout)
+        assertTrue(faR4.isKnockout)
+        assertTrue(faR5.isKnockout)
+
+        val faTree = RadialBracketBuilder.build(listOf(faEarly3, faR4, faR5, faQf, faSf, faFin), League.FA_CUP)!!
+        assertEquals(32, faTree.totalTeams)
+        assertEquals("359", faTree.champion?.id)
+        assertTrue(faTree.rounds[0].matches.any { it.containsTeam("401") })
+        org.junit.Assert.assertFalse(faTree.rounds[0].matches.any { it.containsTeam("400") })
+        assertTrue(faTree.rounds[1].matches.any { it.containsTeam("402") })
+
+        // Carabao Cup: preliminary/first/second excluidas, third-round = R32 (0), fourth-round = R16 (1), semis 2 vueltas
+        val ccPrelim = Match("cc0", "2026-08-01T14:00Z", team("500", 1, true), team("501", 0, false), finished, null, League.CARABAO_CUP, seriesTitle = "preliminary-round")
+        val ccR2 = Match("cc2", "2026-08-25T18:45Z", team("502", 2, true), team("500", 1, false), finished, null, League.CARABAO_CUP, seriesTitle = "second-round")
+        val ccR3 = Match("cc3", "2026-09-15T18:45Z", team("382", 2, true), team("502", 0, false), finished, null, League.CARABAO_CUP, seriesTitle = "third-round")
+        val ccR4 = Match("cc4", "2026-10-28T19:45Z", team("382", 3, true), team("503", 1, false), finished, null, League.CARABAO_CUP, seriesTitle = "fourth-round")
+        val ccQf = Match("cc5", "2026-12-16T19:45Z", team("382", 2, true), team("504", 0, false), finished, null, League.CARABAO_CUP, seriesTitle = "quarterfinals")
+        val ccSf1 = Match("cc6a", "2027-01-13T20:00Z", team("361", 0, false), team("382", 2, true), finished, null, League.CARABAO_CUP, seriesTitle = "Semifinals", legNumber = 1, isSeriesCompleted = false)
+        val ccSf2 = Match("cc6b", "2027-02-04T20:00Z", team("382", 3, true), team("361", 1, false), finished, null, League.CARABAO_CUP, seriesTitle = "Semifinals", legNumber = 2, aggregateHomeScore = 5, aggregateAwayScore = 1, isSeriesCompleted = true, seriesWinnerTeamId = "382")
+        val ccFin = Match("cc7", "2027-03-21T16:30Z", team("382", 2, true), team("359", 1, false), finished, null, League.CARABAO_CUP, seriesTitle = "final")
+
+        org.junit.Assert.assertFalse(ccPrelim.isKnockout)
+        org.junit.Assert.assertFalse(ccR2.isKnockout)
+        assertTrue(ccR3.isKnockout)
+        assertTrue(ccR4.isKnockout)
+
+        val ccTree = RadialBracketBuilder.build(listOf(ccPrelim, ccR2, ccR3, ccR4, ccQf, ccSf1, ccSf2, ccFin), League.CARABAO_CUP)!!
+        assertEquals(32, ccTree.totalTeams)
+        assertEquals("382", ccTree.champion?.id)
+        assertTrue(ccTree.rounds[0].matches.any { it.containsTeam("502") })
+        assertTrue(ccTree.rounds[1].matches.any { it.containsTeam("503") })
+        val ccSemiSlot = ccTree.rounds[3].matches.first { it.containsTeam("382") }
+        assertEquals("5", ccSemiSlot.teamB?.score)
+        assertEquals("1", ccSemiSlot.teamA?.score)
+    }
+
     private fun createMockTree(totalTeams: Int): RadialBracketTree {
         val rounds = mutableListOf<RadialRound>()
         var matchesInRound = totalTeams / 2

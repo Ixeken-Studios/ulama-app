@@ -133,6 +133,9 @@ class MatchRepositoryImpl(
             val activeSeasonYear = activeLeagueSeason?.year
 
             val calendar = initialResponse.leagues.firstOrNull()?.extractDateStrings().orEmpty()
+            val priorSeasonYear = activeSeasonYear?.takeIf {
+                league.isTournament && league.tournamentYear == null && it < currentYear
+            }
             // Si un torneo anual alcanza el tope de 200 eventos, complementamos con las fechas activas del calendario
             // para evitar que las jornadas actuales o proximas queden truncadas al final del ano.
             val shouldResolveCalendar = !league.isTournament || (calendar.isNotEmpty() && initialMatches.size >= 180)
@@ -140,7 +143,11 @@ class MatchRepositoryImpl(
 
             // Emision progresiva de Fase 1: permite a la UI pintar la pestana Hoy apenas llega el primer viaje de red
             // sin esperar las llamadas complementarias de jornadas pasadas, proximas o eliminatorias mensuales.
-            if (!cacheOnly && onPreliminaryMatches != null && targetDates.isNotEmpty() && initialMatches.isNotEmpty()) {
+            if (!cacheOnly &&
+                onPreliminaryMatches != null &&
+                (targetDates.isNotEmpty() || priorSeasonYear != null) &&
+                initialMatches.isNotEmpty()
+            ) {
                 val preliminarySanitized = sanitizeMatchesForSeason(
                     matches = initialMatches,
                     league = league,
@@ -152,8 +159,24 @@ class MatchRepositoryImpl(
                 }
             }
 
-            val matchesList = if (targetDates.isEmpty()) {
+            // En torneos interanuales (ej. Copa del Rey jul-jun), al cruzar enero la consulta anual del ano
+            // en curso omite rondas previas jugadas en diciembre; complementamos el ano de inicio de temporada.
+            val priorYearMatches = if (priorSeasonYear != null) {
+                fetchTournamentYearMatches(league, priorSeasonYear, cacheOnly)
+            } else {
+                emptyList()
+            }
+
+            val baseMatches = if (priorYearMatches.isEmpty()) {
                 initialMatches
+            } else {
+                (priorYearMatches + initialMatches)
+                    .distinctBy { it.id }
+                    .sortedBy { it.dateUtc }
+            }
+
+            val matchesList = if (targetDates.isEmpty()) {
+                baseMatches
             } else {
                 val todayBasicIso = LocalDate.now(ZoneId.systemDefault()).format(DateTimeFormatter.BASIC_ISO_DATE)
                 val clusterMatches = coroutineScope {
@@ -192,7 +215,7 @@ class MatchRepositoryImpl(
                     }.awaitAll()
                 }.flatten()
 
-                (initialMatches + clusterMatches)
+                (baseMatches + clusterMatches)
                     .distinctBy { it.id }
                     .sortedBy { it.dateUtc }
             }
@@ -280,6 +303,43 @@ class MatchRepositoryImpl(
             }
         }
         result
+    }
+
+    /**
+     * Consulta los partidos de un ano previo dentro de un torneo interanual reutilizando cache en disco y memoria
+     * cuando todos sus encuentros ya concluyeron para evitar recomputar rondas historicas.
+     */
+    private suspend fun fetchTournamentYearMatches(
+        league: League,
+        year: Int,
+        cacheOnly: Boolean
+    ): List<Match> {
+        val yearKey = "${league.code}_year_$year"
+        val cachedYear = dateMatchesCache[yearKey]
+        if (cachedYear != null &&
+            System.currentTimeMillis() - cachedYear.second < PAST_DATE_CACHE_TTL_MS &&
+            cachedYear.first.isNotEmpty() &&
+            cachedYear.first.all { it.isFinished }
+        ) {
+            return cachedYear.first
+        }
+        val yearCacheControl = if (cacheOnly) {
+            com.ixeken.ulama.core.network.CacheInterceptor.CACHE_CONTROL_DISK_SEED
+        } else {
+            null
+        }
+        return runCatching {
+            val fetched = apiService.getScoreboard(
+                league = league.code,
+                dates = year.toString(),
+                limit = 200,
+                cacheControl = yearCacheControl
+            ).events.mapNotNull { it.toMatch(league) }
+            if (fetched.isNotEmpty() && !cacheOnly) {
+                dateMatchesCache[yearKey] = Pair(fetched, System.currentTimeMillis())
+            }
+            fetched
+        }.getOrElse { cachedYear?.first.orEmpty() }
     }
 
     private fun sanitizeMatchesForSeason(
@@ -1432,6 +1492,14 @@ class MatchRepositoryImpl(
                 when {
                     slugLower.contains("wild-card") || slugLower.contains("wild card") -> "wild-card"
                     slugLower.contains("round-one") || slugLower.contains("round one") -> "round-one"
+                    slugLower.contains("preliminary") -> "preliminary-round"
+                    slugLower.contains("qualifying") -> "qualifying-round"
+                    slugLower.contains("first-round") || slugLower.contains("first round") -> "first-round"
+                    slugLower.contains("second-round") || slugLower.contains("second round") -> "second-round"
+                    slugLower.contains("third-round") || slugLower.contains("third round") -> "third-round"
+                    slugLower.contains("fourth-round") || slugLower.contains("fourth round") -> "fourth-round"
+                    slugLower.contains("fifth-round") || slugLower.contains("fifth round") -> "fifth-round"
+                    slugLower.contains("sixth-round") || slugLower.contains("sixth round") -> "sixth-round"
                     slugLower.contains("elimination-final") -> "elimination-finals"
                     slugLower.contains("conference") && slugLower.contains("semi") -> "conference-semifinals"
                     slugLower.contains("conference") && slugLower.contains("final") -> "conference-finals"

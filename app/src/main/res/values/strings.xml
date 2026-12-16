@@ -10,11 +10,14 @@
     <string name="league_bra_1">Brasileirão</string>
     <string name="league_ger_1">Bundesliga</string>
     <string name="league_caf_champions">CAF Champions League</string>
+    <string name="league_eng_league_cup">Carabao Cup</string>
     <string name="league_uefa_champions">Champions League</string>
     <string name="league_eng_2">Championship</string>
     <string name="league_uefa_europa_conf">Conference League</string>
+    <string name="league_esp_copa_del_rey">Copa del Rey</string>
     <string name="league_ned_1">Eredivisie</string>
     <string name="league_uefa_europa">Europa League</string>
+    <string name="league_eng_fa">FA Cup</string>
     <string name="league_esp_1">LaLiga</string>
     <string name="league_conmebol_libertadores">Copa Libertadores</string>
     <string name="league_esp_w_1">Liga F</string>
@@ -135,7 +138,15 @@
     <string name="round_third_stage">Fase 3</string>
     <string name="round_knockout_playoffs">Play-offs eliminatorios</string>
     <string name="round_wild_card">Wild Card</string>
+    <string name="round_preliminary">Ronda previa</string>
+    <string name="round_qualifying">Ronda preliminar</string>
     <string name="round_first_round">Primera ronda</string>
+    <string name="round_first_round_proper">Primera ronda</string>
+    <string name="round_second_round">Segunda ronda</string>
+    <string name="round_third_round">Tercera ronda</string>
+    <string name="round_fourth_round">Cuarta ronda</string>
+    <string name="round_fifth_round">Quinta ronda</string>
+    <string name="round_sixth_round">Sexta ronda</string>
     <string name="round_conference_semifinals">Semifinales de conferencia</string>
     <string name="round_conference_finals">Finales de conferencia</string>
     <string name="round_mls_cup">MLS Cup</string>
@@ -283,7 +294,7 @@
     <string name="settings_section_privacy">Privacidad</string>
     <string name="settings_section_privacy_desc">Cero telemetría y uso de red on-device</string>
     <string name="settings_section_about">Información de la app</string>
-    <string name="settings_section_about_desc">Versión 2.3.0 · Licencia MIT</string>
+    <string name="settings_section_about_desc">Versión 2.4.0 · Licencia MIT</string>
     <string name="settings_data_saver_title">Modo de ahorro de datos</string>
     <string name="settings_data_saver_on_desc">Activo · Solo muestra escudos ya guardados en caché sin descargar imágenes</string>
     <string name="settings_data_saver_off_desc">Evita descargar escudos nuevos en redes móviles usando solo los guardados en caché</string>
@@ -374,7 +385,7 @@
     <string name="settings_about_privacy_espn_desc">Las consultas viajan directamente desde tu teléfono a las APIs públicas de ESPN. Solo se transmiten los datos técnicos estándares del protocolo HTTP requeridos para establecer la conexión, sin vincular ninguna identidad personal ni ubicación.</string>
 
     <!-- Ajustes - Información de la App y Legal: Versión, marca mesoamericana, créditos de autor y licencia MIT -->
-    <string name="settings_about_version_label">v2.3.0</string>
+    <string name="settings_about_version_label">v2.4.0</string>
     <string name="settings_about_brand_description">El nombre evoca al ulama, el antiguo juego de pelota mesoamericano</string>
     <string name="settings_about_creator_label">Creado por</string>
     <string name="settings_about_creator_name">ixeken studios</string>
@@ -401,13 +412,11 @@
     <string name="settings_about_check_on_start_desc">Buscar actualizaciones automáticamente al abrir la app</string>
     <string name="settings_about_changelog_title">Historial de cambios</string>
     <string name="settings_about_changelog_sheet_title">Novedades de la versión</string>
-    <string name="settings_about_changelog_sheet_subtitle">Versión 2.3.0 · Novedades y mejoras</string>
-    <string name="settings_about_changelog_penalties_fix_title">Corrección en estadísticas de penales</string>
-    <string name="settings_about_changelog_penalties_fix_desc">Se corrigió un error al procesar partidos definidos en tanda de penales que impedía cargar estadísticas, alineaciones y eventos, separando además los cobros de la lista de goleadores.</string>
-    <string name="settings_about_changelog_shootout_redesign_title">Rediseño de global y tanda de penales</string>
-    <string name="settings_about_changelog_shootout_redesign_desc">Nueva cápsula conectada a ancho completo para el marcador global y los penales en listas y cabecera, junto con una tarjeta interactiva que muestra el orden de cobros, rachas y detalle por tirador.</string>
-    <string name="settings_about_changelog_ui_title">Más mejoras de UI</string>
-    <string name="settings_about_changelog_ui_desc">Resaltado sólido sin bordes y con mayor contraste para equipos enfrentados en tablas y grupos, partidos finalizados movidos al fondo en Hoy y sublista de Mis ligas expandida al abrir el selector.</string>
+    <string name="settings_about_changelog_sheet_subtitle">Versión 2.4.0 · Novedades y mejoras</string>
+    <string name="settings_about_changelog_cups_title">Tres nuevos torneos de copa</string>
+    <string name="settings_about_changelog_cups_desc">Se agregaron la Copa del Rey, la FA Cup y la Carabao Cup con soporte completo de rondas, eliminatorias de 32 clubes y seguimiento de equipos.</string>
+    <string name="settings_about_changelog_ui_title">UI mejorada</string>
+    <string name="settings_about_changelog_ui_desc">Refinamientos visuales y ajustes de interfaz en toda la aplicación.</string>
     <string name="dialog_update_confirm_manual_title">¿Buscar actualizaciones?</string>
     <string name="dialog_update_confirm_manual_desc">Se consultará el repositorio oficial de GitHub para comprobar si existe una versión más reciente de Ulama. ¿Deseas continuar?</string>
     <string name="dialog_update_confirm_on_start_title">¿Buscar al iniciar?</string>
@@ -435,8 +444,8 @@
     <string name="sheet_update_available_notes_label">Notas de la versión</string>
     <string name="sheet_update_available_download">Descargar actualización</string>
     <string name="sheet_update_available_later">Más tarde</string>
-    <string name="sheet_whats_new_title">Novedades de Ulama 2.3.0</string>
-    <string name="sheet_whats_new_subtitle">Corrección en penales, nuevo diseño de tanda y mejoras visuales</string>
+    <string name="sheet_whats_new_title">Novedades de Ulama 2.4.0</string>
+    <string name="sheet_whats_new_subtitle">Tres nuevas copas europeas y mejoras de interfaz</string>
     <string name="sheet_whats_new_action_explore">Comenzar a explorar</string>
 
     <!-- Guía de Bienvenida: Walkthrough interactivo de tres pasos para el primer arranque -->

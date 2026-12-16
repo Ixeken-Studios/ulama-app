@@ -36,6 +36,16 @@ data class Match(
         get() {
             val title = seriesTitle?.trim()
             if (!title.isNullOrBlank()) {
+                if (title.equals("preliminary-round", ignoreCase = true) ||
+                    title.equals("preliminary round", ignoreCase = true)
+                ) {
+                    return false
+                }
+                val numberedRound = parseNumberedRound(title)
+                if (numberedRound != null) {
+                    val startRound = league.firstBracketRoundNumber ?: return false
+                    return numberedRound >= startRound
+                }
                 val hasKnockoutKeyword = title.contains("Quarter", ignoreCase = true) ||
                     title.contains("Cuart", ignoreCase = true) ||
                     title.contains("Semi", ignoreCase = true) ||
@@ -67,7 +77,8 @@ data class Match(
                     title.contains("Clausura", ignoreCase = true) ||
                     title.equals("group-stage", ignoreCase = true) ||
                     title.equals("league-phase", ignoreCase = true) ||
-                    title.equals("regular-season", ignoreCase = true)
+                    title.equals("regular-season", ignoreCase = true) ||
+                    title.contains("qualifying", ignoreCase = true)
                 if (isGroupOrRegular) return false
                 return true
             }

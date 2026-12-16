@@ -15,9 +15,9 @@ class LeagueTest {
 
     @Test
     fun standardLeagues_containsAllClubAndInternationalLeagues() {
-        assertEquals(23, League.clubLeagues.size)
+        assertEquals(26, League.clubLeagues.size)
         assertEquals(8, League.internationalLeagues.size)
-        assertEquals(31, League.standardLeagues.size)
+        assertEquals(34, League.standardLeagues.size)
 
         League.clubLeagues.forEach { league ->
             assertFalse(league.isInternational)
@@ -181,6 +181,38 @@ class LeagueTest {
         assertFalse(League.SUPER_LIG.isTournament)
         assertTrue(League.SUPER_LIG.lightLogoUrl.isNotBlank())
         assertTrue(League.SUPER_LIG.darkLogoUrl.isNotBlank())
+
+        assertEquals("esp.copa_del_rey", League.COPA_DEL_REY.code)
+        assertEquals(LeagueRegion.EUROPE, League.COPA_DEL_REY.region)
+        assertEquals(com.ixeken.ulama.R.string.subregion_spain, League.COPA_DEL_REY.subRegionRes)
+        assertTrue(League.COPA_DEL_REY.isTournament)
+        assertEquals(32, League.COPA_DEL_REY.knockoutBracketTeams)
+        assertFalse(League.COPA_DEL_REY.hasThirdPlaceMatch)
+        assertFalse(League.COPA_DEL_REY.hasStandings)
+        assertTrue(League.COPA_DEL_REY.lightLogoUrl.isNotBlank())
+        assertTrue(League.COPA_DEL_REY.darkLogoUrl.isNotBlank())
+
+        assertEquals("eng.fa", League.FA_CUP.code)
+        assertEquals(LeagueRegion.EUROPE, League.FA_CUP.region)
+        assertEquals(com.ixeken.ulama.R.string.subregion_england, League.FA_CUP.subRegionRes)
+        assertTrue(League.FA_CUP.isTournament)
+        assertEquals(32, League.FA_CUP.knockoutBracketTeams)
+        assertEquals(4, League.FA_CUP.firstBracketRoundNumber)
+        assertFalse(League.FA_CUP.hasThirdPlaceMatch)
+        assertFalse(League.FA_CUP.hasStandings)
+        assertTrue(League.FA_CUP.lightLogoUrl.isNotBlank())
+        assertTrue(League.FA_CUP.darkLogoUrl.isNotBlank())
+
+        assertEquals("eng.league_cup", League.CARABAO_CUP.code)
+        assertEquals(LeagueRegion.EUROPE, League.CARABAO_CUP.region)
+        assertEquals(com.ixeken.ulama.R.string.subregion_england, League.CARABAO_CUP.subRegionRes)
+        assertTrue(League.CARABAO_CUP.isTournament)
+        assertEquals(32, League.CARABAO_CUP.knockoutBracketTeams)
+        assertEquals(3, League.CARABAO_CUP.firstBracketRoundNumber)
+        assertFalse(League.CARABAO_CUP.hasThirdPlaceMatch)
+        assertFalse(League.CARABAO_CUP.hasStandings)
+        assertTrue(League.CARABAO_CUP.lightLogoUrl.isNotBlank())
+        assertTrue(League.CARABAO_CUP.darkLogoUrl.isNotBlank())
     }
 
     @Test
@@ -198,7 +230,16 @@ class LeagueTest {
             it.subRegionRes == com.ixeken.ulama.R.string.subregion_european_competitions
         }
 
-        assertEquals(setOf(League.PREMIER_LEAGUE, League.CHAMPIONSHIP, League.WSL), england.toSet())
+        assertEquals(
+            setOf(
+                League.CARABAO_CUP,
+                League.CHAMPIONSHIP,
+                League.FA_CUP,
+                League.PREMIER_LEAGUE,
+                League.WSL
+            ),
+            england.toSet()
+        )
         assertEquals(
             setOf(
                 League.CHAMPIONS_LEAGUE,
