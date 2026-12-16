@@ -413,6 +413,8 @@
     <string name="settings_about_changelog_title">Historial de cambios</string>
     <string name="settings_about_changelog_sheet_title">Novedades de la versión</string>
     <string name="settings_about_changelog_sheet_subtitle">Versión 2.4.0 · Novedades y mejoras</string>
+    <string name="settings_about_changelog_adaptive_title">Soporte para Fold, tablet y computadora</string>
+    <string name="settings_about_changelog_adaptive_desc">Nuevas vistas adaptativas con barra inferior y doble panel en Fold, y riel lateral izquierdo con hasta 3 columnas dinámicas en tablet y computadora.</string>
     <string name="settings_about_changelog_cups_title">Tres nuevos torneos de copa</string>
     <string name="settings_about_changelog_cups_desc">Se agregaron la Copa del Rey, la FA Cup y la Carabao Cup con soporte completo de rondas, eliminatorias de 32 clubes y seguimiento de equipos.</string>
     <string name="settings_about_changelog_ui_title">UI mejorada</string>
