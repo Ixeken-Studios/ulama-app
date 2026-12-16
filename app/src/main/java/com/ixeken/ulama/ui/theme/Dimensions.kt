@@ -39,6 +39,12 @@ val DimPagerActiveDotWidth: Dp = 12.dp
 val DimPillSwipeThreshold: Dp = 28.dp
 val DimPillMaxDragOffset: Dp = 36.dp
 val DimShootoutMarkerSize: Dp = 22.dp
+val DimFoldMinHeight: Dp = 480.dp
+val DimFoldMinPaneWidth: Dp = 260.dp
+val DimFoldTemporalTabsMaxWidth: Dp = 288.dp
+val DimFoldLeaguePillMinWidth: Dp = 88.dp
+val DimFoldLeaguePillMaxWidth: Dp = 148.dp
+val DimFoldBottomBarMinHeight: Dp = 64.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -74,7 +80,13 @@ data class UlamaDimensions(
     val pagerActiveDotWidth: Dp = DimPagerActiveDotWidth,
     val pillSwipeThreshold: Dp = DimPillSwipeThreshold,
     val pillMaxDragOffset: Dp = DimPillMaxDragOffset,
-    val shootoutMarkerSize: Dp = DimShootoutMarkerSize
+    val shootoutMarkerSize: Dp = DimShootoutMarkerSize,
+    val foldMinHeight: Dp = DimFoldMinHeight,
+    val foldMinPaneWidth: Dp = DimFoldMinPaneWidth,
+    val foldTemporalTabsMaxWidth: Dp = DimFoldTemporalTabsMaxWidth,
+    val foldLeaguePillMinWidth: Dp = DimFoldLeaguePillMinWidth,
+    val foldLeaguePillMaxWidth: Dp = DimFoldLeaguePillMaxWidth,
+    val foldBottomBarMinHeight: Dp = DimFoldBottomBarMinHeight
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }

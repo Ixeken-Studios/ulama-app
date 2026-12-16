@@ -74,7 +74,12 @@ data class UlamaSpacing(
     val connectedCardSpacing: Dp = SpaceConnectedGap,
     val matrixGap: Dp = SpaceMatrixGap,
     val gridSpacing: Dp = SpaceSmall,
-    val sectionSpacing: Dp = SpaceLarge
+    val sectionSpacing: Dp = SpaceLarge,
+
+    // Roles semanticos para postura Fold desplegada
+    val foldHingeMinGutter: Dp = SpaceNormal,
+    val foldBottomBarPaddingVertical: Dp = SpaceSmall,
+    val foldBottomBarItemSpacing: Dp = SpaceMedium
 )
 
 val LocalUlamaSpacing = staticCompositionLocalOf { UlamaSpacing() }
