@@ -1083,6 +1083,55 @@ class RadialBracketTreeTest {
         assertEquals("1", ccSemiSlot.teamA?.score)
     }
 
+    @Test
+    fun radialBracketBuilder_scheduledNextTournamentMatchDoesNotDropFinishedQuarterfinals() {
+        val finished = MatchStatus(MatchState.FINISHED, "FT", "FT", isCompleted = true)
+        val scheduled = MatchStatus(MatchState.SCHEDULED, "0'", "Scheduled", isCompleted = false)
+        fun team(id: String, score: Int, winner: Boolean) = Team(
+            id = id,
+            name = "Club $id",
+            shortName = "C$id",
+            abbreviation = "C$id",
+            logoUrl = null,
+            isHome = false,
+            score = score,
+            isWinner = winner
+        )
+
+        val qf1 = Match("qf1", "2026-11-26T01:00Z", team("219", 2, true), team("234", 0, false), finished, null, League.LIGA_MX, seriesTitle = "Apertura - Quarterfinals", legNumber = 2, aggregateHomeScore = 2, aggregateAwayScore = 0, isSeriesCompleted = true, seriesWinnerTeamId = "219")
+        val sf1 = Match("sf1", "2026-12-07T02:00Z", team("219", 3, true), team("220", 1, false), finished, null, League.LIGA_MX, seriesTitle = "Apertura - Semifinals", legNumber = 2, aggregateHomeScore = 3, aggregateAwayScore = 1, isSeriesCompleted = true, seriesWinnerTeamId = "219")
+        val fin = Match("fin", "2026-12-14T02:00Z", team("219", 2, true), team("218", 1, false), finished, null, League.LIGA_MX, seriesTitle = "Apertura - Finals", legNumber = 2, aggregateHomeScore = 2, aggregateAwayScore = 1, isSeriesCompleted = true, seriesWinnerTeamId = "219")
+        val nextClausuraJ1 = Match("cl1", "2027-01-12T03:00Z", team("223", 0, false), team("227", 0, false), scheduled, null, League.LIGA_MX, seriesTitle = "torneo-clausura")
+
+        val tree = RadialBracketBuilder.build(listOf(qf1, sf1, fin, nextClausuraJ1), League.LIGA_MX)!!
+        assertEquals("219", tree.champion?.id)
+        assertTrue(tree.rounds[0].matches.any { it.containsTeam("219") && it.containsTeam("234") })
+        assertTrue(tree.rounds[1].matches.any { it.containsTeam("219") && it.containsTeam("220") })
+    }
+
+    @Test
+    fun radialBracketBuilder_domesticLeagueClearsPriorBracketImmediatelyWhenNewSeasonStarts() {
+        val finished = MatchStatus(MatchState.FINISHED, "FT", "FT", isCompleted = true)
+        val live = MatchStatus(MatchState.LIVE, "15'", "15'", isCompleted = false)
+        fun team(id: String, score: Int, winner: Boolean) = Team(
+            id = id,
+            name = "Club $id",
+            shortName = "C$id",
+            abbreviation = "C$id",
+            logoUrl = null,
+            isHome = false,
+            score = score,
+            isWinner = winner
+        )
+
+        val aperturaFinal = Match("fin", "2026-12-14T02:00Z", team("219", 2, true), team("218", 1, false), finished, null, League.LIGA_MX, seriesTitle = "Apertura - Finals", legNumber = 2, aggregateHomeScore = 2, aggregateAwayScore = 1, isSeriesCompleted = true, seriesWinnerTeamId = "219")
+        val clausuraKickoff = Match("cl_j1", "2027-01-09T01:00Z", team("223", 0, false), team("227", 0, false), live, null, League.LIGA_MX, seriesTitle = "torneo-clausura")
+
+        val tree = RadialBracketBuilder.build(listOf(aperturaFinal, clausuraKickoff), League.LIGA_MX)!!
+        assertNull(tree.champion)
+        org.junit.Assert.assertFalse(tree.hasAnyScheduledMatch)
+    }
+
     private fun createMockTree(totalTeams: Int): RadialBracketTree {
         val rounds = mutableListOf<RadialRound>()
         var matchesInRound = totalTeams / 2

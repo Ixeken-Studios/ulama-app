@@ -230,7 +230,8 @@ class MatchRepositoryImpl(
                 val latestRegularDate = matchesList
                     .asSequence()
                     .filter { !it.isKnockout }
-                    .mapNotNull { parseCalendarDate(it.dateUtc) }
+                    .mapNotNull { parseMatchLocalDate(it.dateUtc) }
+                    .filter { !it.isAfter(today) }
                     .maxOrNull()
                 val knockoutMonths = resolveKnockoutMonths(
                     calendarDates = calendar,
@@ -1760,8 +1761,10 @@ class MatchRepositoryImpl(
             today: LocalDate = LocalDate.now(ZoneId.systemDefault())
         ): List<String> {
             val baseStart = today.minusDays(35L)
-            val windowStart = if (latestRegularDate != null && latestRegularDate.isAfter(baseStart)) {
-                latestRegularDate
+            // Nunca usar una jornada regular futura del siguiente torneo (ej. Clausura) como inicio de ventana.
+            val cappedRegularDate = latestRegularDate?.takeIf { !it.isAfter(today) }
+            val windowStart = if (cappedRegularDate != null && cappedRegularDate.isAfter(baseStart)) {
+                cappedRegularDate
             } else {
                 baseStart
             }
@@ -1844,6 +1847,12 @@ class MatchRepositoryImpl(
 
             val formatter = DateTimeFormatter.BASIC_ISO_DATE
             return (pastCluster + upcomingCluster).distinct().sorted().map { it.format(formatter) }
+        }
+
+        private fun parseMatchLocalDate(iso: String, zoneId: ZoneId = ZoneId.systemDefault()): LocalDate? {
+            return runCatching {
+                java.time.Instant.parse(iso).atZone(zoneId).toLocalDate()
+            }.getOrElse { parseCalendarDate(iso) }
         }
 
         private fun parseCalendarDate(iso: String): LocalDate? {

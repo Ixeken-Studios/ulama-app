@@ -271,15 +271,20 @@ object RadialBracketBuilder {
             return createEmptyTree(totalTeams, league.hasThirdPlaceMatch)
         }
 
-        // Si existen partidos de fase regular o grupos muy posteriores (mas de 45 dias) a eliminatorias concluidas,
+        // Si existen partidos activos o concluidos de fase regular posteriores a eliminatorias concluidas,
         // dichas eliminatorias corresponden a una edicion previa y no al certamen activo en curso.
-        // Se usa un margen de 45 dias porque en torneos multinivel (Concacaf/UEFA Nations League) los grupos de
-        // Ligas B y C se disputan en la misma ventana FIFA que los Cuartos de Final de la Liga A.
-        val regularPhaseMatches = matches.filter { !it.isKnockout }
+        // En torneos (!isTournament == false, ej. Liga MX/MLS) basta un umbral corto de 3 dias porque nunca
+        // hay fase regular despues de la liguilla; en torneos multinivel (Nations League) se conservan 45 dias.
+        val priorSeasonThresholdDays = if (league.isTournament) 45L else 3L
+        val regularPhaseMatches = matches.filter { !it.isKnockout && it.status.state != MatchState.SCHEDULED }
         val latestRegularDate = regularPhaseMatches.maxOfOrNull { it.dateUtc }
         val knockoutMatches = if (latestRegularDate != null) {
             allKnockoutMatches.filter { match ->
-                !match.isFinished || !isPriorSeasonKnockout(match.dateUtc, latestRegularDate)
+                !match.isFinished || !isPriorSeasonKnockout(
+                    knockoutDateUtc = match.dateUtc,
+                    latestRegularDateUtc = latestRegularDate,
+                    thresholdDays = priorSeasonThresholdDays
+                )
             }
         } else {
             allKnockoutMatches
@@ -421,14 +426,18 @@ object RadialBracketBuilder {
 
     /**
      * Determina si un partido de eliminatoria concluido pertenece a una edicion anterior al comparar
-     * su fecha ISO contra la fecha mas reciente de fase regular o de grupos (umbral de 45 dias).
+     * su fecha ISO contra la fecha mas reciente de fase regular o de grupos segun el umbral del formato.
      */
-    private fun isPriorSeasonKnockout(knockoutDateUtc: String, latestRegularDateUtc: String): Boolean {
+    private fun isPriorSeasonKnockout(
+        knockoutDateUtc: String,
+        latestRegularDateUtc: String,
+        thresholdDays: Long = 45L
+    ): Boolean {
         if (knockoutDateUtc >= latestRegularDateUtc) return false
         return runCatching {
             val koDate = java.time.LocalDate.parse(knockoutDateUtc.take(10))
             val regDate = java.time.LocalDate.parse(latestRegularDateUtc.take(10))
-            java.time.temporal.ChronoUnit.DAYS.between(koDate, regDate) > 45L
+            java.time.temporal.ChronoUnit.DAYS.between(koDate, regDate) > thresholdDays
         }.getOrDefault(true)
     }
 

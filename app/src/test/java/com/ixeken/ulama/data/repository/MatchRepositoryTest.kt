@@ -2414,6 +2414,15 @@ class MatchRepositoryTest {
             today = java.time.LocalDate.of(2026, 12, 10)
         )
         assertEquals(listOf("202611", "202612"), duringFinal)
+
+        // Si el calendario ya incluye el arranque futuro del siguiente torneo (> today),
+        // debe ignorarse para no vaciar los meses eliminatorios recien concluidos.
+        val afterFinalWithFutureTournament = MatchRepositoryImpl.resolveKnockoutMonths(
+            calendarDates = calendar + listOf("2027-01-08T08:00Z", "2027-01-10T08:00Z"),
+            latestRegularDate = java.time.LocalDate.of(2027, 1, 10),
+            today = java.time.LocalDate.of(2026, 12, 16)
+        )
+        assertEquals(listOf("202611", "202612"), afterFinalWithFutureTournament)
     }
 
     @Test
