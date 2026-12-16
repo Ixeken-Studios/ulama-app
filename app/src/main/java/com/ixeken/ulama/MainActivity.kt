@@ -23,19 +23,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -45,7 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,8 +58,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -78,30 +69,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ixeken.ulama.core.model.ColorPalette
 import com.ixeken.ulama.core.util.LocaleHelper
 import com.ixeken.ulama.core.model.League
-import com.ixeken.ulama.core.model.Match
 import com.ixeken.ulama.core.model.MatchState
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.TemporalFilter
 import com.ixeken.ulama.core.model.ThemeMode
-import kotlinx.coroutines.delay
-import com.ixeken.ulama.core.util.DateTimeUtils
 import com.ixeken.ulama.core.util.ImagePreloadHelper
 import com.ixeken.ulama.data.repository.AppSettingsRepositoryImpl
 import com.ixeken.ulama.service.FavoriteAutoFollowJobService
 import com.ixeken.ulama.service.MatchAlarmScheduler
 import com.ixeken.ulama.service.MatchNotificationHelper
+import com.ixeken.ulama.ui.adaptive.rememberFoldPosture
 import com.ixeken.ulama.ui.competitions.CompetitionsScreen
-import com.ixeken.ulama.ui.components.EmptyFavoritesCard
-import com.ixeken.ulama.ui.components.EmptyMatchesCard
-import com.ixeken.ulama.ui.components.EmptyMyLeaguesCard
-import com.ixeken.ulama.ui.components.MatchesGroupCard
 import com.ixeken.ulama.ui.components.PullToRefreshWithLoadingIndicator
-import com.ixeken.ulama.ui.components.RadialKnockoutBracket
-import com.ixeken.ulama.ui.components.StandingsTable
 import com.ixeken.ulama.ui.components.TemporalFilterTabs
+import com.ixeken.ulama.ui.components.UlamaFoldBottomBar
 import com.ixeken.ulama.ui.components.UlamaTopAppBar
 import com.ixeken.ulama.ui.components.detail.MatchDetailBottomSheet
-import com.ixeken.ulama.ui.matches.MatchesUiState
+import com.ixeken.ulama.ui.matches.MatchesCompactPageContent
+import com.ixeken.ulama.ui.matches.MatchesFoldDualPaneContent
 import com.ixeken.ulama.ui.matches.MatchesViewModel
 import com.ixeken.ulama.ui.matches.resolveQuickSwitchLeagues
 import com.ixeken.ulama.ui.settings.SettingsScreen
@@ -308,10 +293,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-                val horizontalMargin = if (screenWidth >= UlamaTheme.dimensions.maxContentWidth) {
-                    UlamaTheme.spacing.screenHorizontalExpanded
-                } else {
-                    UlamaTheme.spacing.screenHorizontalCompact
+                val foldPosture = rememberFoldPosture()
+                val isFoldDualPane = foldPosture.isFoldDualPane
+                val horizontalMargin = when {
+                    isFoldDualPane -> UlamaTheme.spacing.screenHorizontalCompact
+                    screenWidth >= UlamaTheme.dimensions.maxContentWidth -> UlamaTheme.spacing.screenHorizontalExpanded
+                    else -> UlamaTheme.spacing.screenHorizontalCompact
                 }
                 val standardLeagueNames = League.standardLeagues.associateWith { stringResource(it.nameRes) }
                 val quickLeagues = remember(uiState.myLeagueCodes, standardLeagueNames) {
@@ -426,26 +413,56 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val onTemporalFilterSelected: (TemporalFilter) -> Unit = { filter ->
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(
+                                page = filter.ordinal,
+                                animationSpec = pagerSnapSpec
+                            )
+                        }
+                        viewModel.selectFilter(filter)
+                    }
+                    val onQuickLeagueSelected: (League, Int) -> Unit = { targetLeague, direction ->
+                        leagueTransitionDirection = direction
+                        showLeaguePagerIndicator = true
+                        viewModel.selectLeague(targetLeague)
+                    }
+                    val onLeaguePillDragChange: (Boolean) -> Unit = { dragging ->
+                        isLeaguePillDragging = dragging
+                        if (dragging) {
+                            showLeaguePagerIndicator = true
+                        }
+                    }
+
                     Scaffold(
                         topBar = {
-                            UlamaTopAppBar(
-                                selectedLeague = uiState.selectedLeague,
-                                onLeaguePickerClick = { openCompetitions(null) },
-                                onSettingsClick = { isSettingsOpen = true },
-                                quickLeagues = quickLeagues,
-                                onQuickLeagueSelected = { targetLeague, direction ->
-                                    leagueTransitionDirection = direction
-                                    showLeaguePagerIndicator = true
-                                    viewModel.selectLeague(targetLeague)
-                                },
-                                showPagerIndicator = showLeaguePagerIndicator,
-                                onLeaguePillDragChange = { dragging ->
-                                    isLeaguePillDragging = dragging
-                                    if (dragging) {
-                                        showLeaguePagerIndicator = true
-                                    }
-                                }
-                            )
+                            if (!isFoldDualPane) {
+                                UlamaTopAppBar(
+                                    selectedLeague = uiState.selectedLeague,
+                                    onLeaguePickerClick = { openCompetitions(null) },
+                                    onSettingsClick = { isSettingsOpen = true },
+                                    quickLeagues = quickLeagues,
+                                    onQuickLeagueSelected = onQuickLeagueSelected,
+                                    showPagerIndicator = showLeaguePagerIndicator,
+                                    onLeaguePillDragChange = onLeaguePillDragChange
+                                )
+                            }
+                        },
+                        bottomBar = {
+                            if (isFoldDualPane) {
+                                UlamaFoldBottomBar(
+                                    selectedLeague = uiState.selectedLeague,
+                                    selectedFilter = activeTabFilter,
+                                    onFilterSelected = onTemporalFilterSelected,
+                                    onLeaguePickerClick = { openCompetitions(null) },
+                                    onSettingsClick = { isSettingsOpen = true },
+                                    quickLeagues = quickLeagues,
+                                    onQuickLeagueSelected = onQuickLeagueSelected,
+                                    showPagerIndicator = showLeaguePagerIndicator,
+                                    onLeaguePillDragChange = onLeaguePillDragChange,
+                                    horizontalPadding = horizontalMargin
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxSize()
                     ) { innerPadding ->
@@ -453,26 +470,23 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding())
+                                .padding(
+                                    top = innerPadding.calculateTopPadding(),
+                                    bottom = if (isFoldDualPane) innerPadding.calculateBottomPadding() else UlamaTheme.spacing.none
+                                )
                                 .padding(top = UlamaTheme.spacing.screenVertical)
                         ) {
-                            TemporalFilterTabs(
-                                selectedFilter = activeTabFilter,
-                                onFilterSelected = { filter ->
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(
-                                            page = filter.ordinal,
-                                            animationSpec = pagerSnapSpec
-                                        )
-                                    }
-                                    viewModel.selectFilter(filter)
-                                },
-                                modifier = Modifier
-                                    .padding(horizontal = horizontalMargin)
-                                    .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
-                            )
+                            if (!isFoldDualPane) {
+                                TemporalFilterTabs(
+                                    selectedFilter = activeTabFilter,
+                                    onFilterSelected = onTemporalFilterSelected,
+                                    modifier = Modifier
+                                        .padding(horizontal = horizontalMargin)
+                                        .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
+                                )
 
-                            Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+                                Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+                            }
 
                             AnimatedContent(
                                 targetState = uiState.selectedLeague,
@@ -491,9 +505,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 label = "MainLeagueContentTransition",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
+                                modifier = if (isFoldDualPane) {
+                                    Modifier.fillMaxSize()
+                                } else {
+                                    Modifier
+                                        .fillMaxSize()
+                                        .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
+                                }
                             ) { currentLeague ->
                                 if (uiState.isLoading || currentLeague != uiState.selectedLeague) {
                                     Box(
@@ -511,31 +529,45 @@ class MainActivity : ComponentActivity() {
                                         onRefresh = viewModel::refresh,
                                         modifier = Modifier.fillMaxSize()
                                     ) {
-                                        HorizontalPager(
-                                            state = pagerState,
-                                            beyondViewportPageCount = 0,
-                                            key = { TemporalFilter.entries[it].name },
-                                            flingBehavior = PagerDefaults.flingBehavior(
-                                                state = pagerState,
-                                                snapAnimationSpec = pagerSnapSpec
-                                            ),
-                                            modifier = Modifier.fillMaxSize()
-                                        ) { page ->
-                                            val pageFilter = TemporalFilter.entries[page]
-                                            val pageMatches = uiState.matchesByFilter[pageFilter]
-                                                ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
-
-                                            MatchesLeaguePageContent(
+                                        if (isFoldDualPane) {
+                                            MatchesFoldDualPaneContent(
                                                 league = currentLeague,
-                                                pageFilter = pageFilter,
-                                                matches = pageMatches,
                                                 uiState = uiState,
-                                                horizontalContentPadding = horizontalMargin,
-                                                bottomContentPadding = innerPadding.calculateBottomPadding(),
+                                                foldPosture = foldPosture,
+                                                pagerState = pagerState,
+                                                pagerSnapSpec = pagerSnapSpec,
+                                                outerHorizontalPadding = horizontalMargin,
                                                 onMatchClick = viewModel::selectMatch,
                                                 onManageFavorites = { openCompetitions(League.FAVORITES) },
                                                 onManageMyLeagues = { openCompetitions(null) }
                                             )
+                                        } else {
+                                            HorizontalPager(
+                                                state = pagerState,
+                                                beyondViewportPageCount = 0,
+                                                key = { TemporalFilter.entries[it].name },
+                                                flingBehavior = PagerDefaults.flingBehavior(
+                                                    state = pagerState,
+                                                    snapAnimationSpec = pagerSnapSpec
+                                                ),
+                                                modifier = Modifier.fillMaxSize()
+                                            ) { page ->
+                                                val pageFilter = TemporalFilter.entries[page]
+                                                val pageMatches = uiState.matchesByFilter[pageFilter]
+                                                    ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                                                MatchesCompactPageContent(
+                                                    league = currentLeague,
+                                                    pageFilter = pageFilter,
+                                                    matches = pageMatches,
+                                                    uiState = uiState,
+                                                    horizontalContentPadding = horizontalMargin,
+                                                    bottomContentPadding = innerPadding.calculateBottomPadding(),
+                                                    onMatchClick = viewModel::selectMatch,
+                                                    onManageFavorites = { openCompetitions(League.FAVORITES) },
+                                                    onManageMyLeagues = { openCompetitions(null) }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -615,193 +647,6 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Contenido desplazable verticalmente para una pestana temporal dentro del HorizontalPager principal.
- * Aisla su propio LazyListState por pestana y precalcula los encabezados diarios para scroll fluido.
- */
-@Composable
-private fun MatchesLeaguePageContent(
-    league: League,
-    pageFilter: TemporalFilter,
-    matches: List<Match>,
-    uiState: MatchesUiState,
-    horizontalContentPadding: Dp,
-    bottomContentPadding: Dp,
-    onMatchClick: (Match) -> Unit,
-    onManageFavorites: () -> Unit,
-    onManageMyLeagues: () -> Unit
-) {
-    val isDebug = league == League.DEBUG
-    val bracket = uiState.radialBracket
-    val bracketTitle = stringResource(league.bracketTitleRes)
-    val isGroupedFilter = pageFilter == TemporalFilter.PAST || pageFilter == TemporalFilter.UPCOMING
-
-    // Precalculamos la agrupacion diaria y etiquetas para evitar formatear fechas durante el scroll
-    val groupedMatchesWithHeaders = remember(matches, isGroupedFilter) {
-        if (isGroupedFilter) {
-            matches
-                .groupBy { match -> DateTimeUtils.getLocalDateKey(match.dateUtc) }
-                .map { (dateKey, dayMatches) ->
-                    val dateLabel = DateTimeUtils.formatDateHeader(
-                        dayMatches.firstOrNull()?.dateUtc ?: dateKey
-                    )
-                    Triple(dateKey, dateLabel, dayMatches)
-                }
-        } else {
-            emptyList()
-        }
-    }
-
-    LazyColumn(
-        state = rememberLazyListState(),
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.listSpacing),
-        contentPadding = PaddingValues(
-            start = horizontalContentPadding,
-            end = horizontalContentPadding,
-            top = UlamaTheme.spacing.listTopPadding,
-            bottom = UlamaTheme.spacing.listBottomPadding + bottomContentPadding
-        )
-    ) {
-        if (matches.isEmpty()) {
-            item(key = "empty_matches_card", contentType = "empty_matches_card") {
-                when {
-                    league == League.FAVORITES && uiState.favoriteTeamIds.isEmpty() -> {
-                        EmptyFavoritesCard(onManageFavorites = onManageFavorites)
-                    }
-                    league == League.MY_LEAGUES && uiState.myLeagueCodes.isEmpty() -> {
-                        EmptyMyLeaguesCard(onManageMyLeagues = onManageMyLeagues)
-                    }
-                    else -> {
-                        EmptyMatchesCard(filter = pageFilter)
-                    }
-                }
-            }
-        } else if (isGroupedFilter) {
-            groupedMatchesWithHeaders.forEach { (dateKey, dateLabel, dayMatches) ->
-                item(key = "date_header_$dateKey", contentType = "date_header") {
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = UlamaTheme.spacing.medium,
-                                top = UlamaTheme.spacing.small,
-                                bottom = UlamaTheme.spacing.extraSmall
-                            )
-                    )
-                }
-                item(key = "matches_group_$dateKey", contentType = "matches_group_card") {
-                    MatchesGroupCard(
-                        matches = dayMatches,
-                        onMatchClick = onMatchClick,
-                        showLeagueBadge = league.isVirtual
-                    )
-                }
-            }
-        } else {
-            item(key = "matches_group_card", contentType = "matches_group_card") {
-                MatchesGroupCard(
-                    matches = matches,
-                    onMatchClick = onMatchClick,
-                    showLeagueBadge = league.isVirtual
-                )
-            }
-        }
-
-        // Si la competicion real tiene cruces programados en ESPN, el cuadro de eliminatorias
-        // se posiciona prioritariamente arriba de la tabla general y los grupos.
-        if (!isDebug && bracket != null && bracket.hasAnyScheduledMatch) {
-            item(key = "radial_bracket_active", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = bracket,
-                    title = bracketTitle
-                )
-            }
-        }
-
-        if (uiState.standings.isNotEmpty()) {
-            item(key = "standings_table", contentType = "standings_table") {
-                StandingsTable(
-                    standings = uiState.standings,
-                    cutoffs = league.tableCutoffs,
-                    legend = league.tableLegend
-                )
-            }
-        }
-
-        if (uiState.groups.isNotEmpty()) {
-            items(
-                items = uiState.groups,
-                key = { group -> "group_${group.name}" },
-                contentType = { "group_standings" }
-            ) { group ->
-                val groupTitle = if (group.name.length <= 4) {
-                    stringResource(R.string.group_table_title_format, group.name)
-                } else {
-                    group.name
-                }
-                StandingsTable(
-                    standings = group.standings,
-                    title = groupTitle,
-                    cutoffs = group.cutoffs,
-                    legend = group.legend
-                )
-            }
-        }
-
-        // Si la competicion real no tiene cruces programados aun, el cuadro vacio
-        // se despliega al pie de la tabla y los grupos en espera de clasificados oficiales.
-        if (!isDebug && bracket != null && !bracket.hasAnyScheduledMatch) {
-            item(key = "radial_bracket_empty_wait", contentType = "radial_bracket") {
-                RadialKnockoutBracket(
-                    tree = bracket,
-                    title = bracketTitle
-                )
-            }
-        }
-
-        // En modo DEBUG se exponen los cuadros de desarrollo secuenciales
-        if (isDebug) {
-            uiState.radialBracket32?.let { bracket32 ->
-                item(key = "radial_bracket_32", contentType = "radial_bracket") {
-                    RadialKnockoutBracket(
-                        tree = bracket32,
-                        title = stringResource(R.string.title_radial_bracket_32)
-                    )
-                }
-            }
-            bracket?.let { b ->
-                item(key = "radial_bracket_completed", contentType = "radial_bracket") {
-                    RadialKnockoutBracket(
-                        tree = b,
-                        title = stringResource(R.string.title_radial_bracket_completed)
-                    )
-                }
-            }
-            uiState.radialBracketSemis?.let { bracketSemis ->
-                item(key = "radial_bracket_semis", contentType = "radial_bracket") {
-                    RadialKnockoutBracket(
-                        tree = bracketSemis,
-                        title = stringResource(R.string.title_radial_bracket_semis)
-                    )
-                }
-            }
-            uiState.radialBracketEmpty?.let { bracketEmpty ->
-                item(key = "radial_bracket_empty", contentType = "radial_bracket") {
-                    RadialKnockoutBracket(
-                        tree = bracketEmpty,
-                        title = stringResource(R.string.title_radial_bracket_empty)
-                    )
                 }
             }
         }
