@@ -79,7 +79,12 @@ data class UlamaSpacing(
     // Roles semanticos para postura Fold desplegada
     val foldHingeMinGutter: Dp = SpaceNormal,
     val foldBottomBarPaddingVertical: Dp = SpaceSmall,
-    val foldBottomBarItemSpacing: Dp = SpaceMedium
+    val foldBottomBarItemSpacing: Dp = SpaceMedium,
+
+    // Roles semanticos para riel lateral y multipanel en tablet y escritorio
+    val expandedRailHorizontalPadding: Dp = SpaceMedium,
+    val expandedRailContentGap: Dp = SpaceMedium,
+    val expandedPaneGap: Dp = SpaceMedium
 )
 
 val LocalUlamaSpacing = staticCompositionLocalOf { UlamaSpacing() }
