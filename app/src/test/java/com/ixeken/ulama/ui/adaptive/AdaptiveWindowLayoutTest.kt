@@ -2,6 +2,8 @@ package com.ixeken.ulama.ui.adaptive
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdaptiveWindowLayoutTest {
@@ -16,18 +18,50 @@ class AdaptiveWindowLayoutTest {
 
         assertEquals(UlamaLayoutMode.COMPACT, layout.mode)
         assertEquals(1, layout.paneCount)
+        assertFalse(layout.isCompactRail)
+        assertFalse(layout.supportsTwoPaneSettings)
     }
 
     @Test
-    fun phoneLandscapeBelow480dpHeightResolvesCompactMode() {
+    fun phoneLandscapeResolvesCompactRailWithTwoColumns() {
         val layout = resolveWindowLayout(
             windowWidthDp = 915.dp,
             windowHeightDp = 412.dp,
             foldPosture = FoldPosture.Compact
         )
 
-        assertEquals(UlamaLayoutMode.COMPACT, layout.mode)
+        assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
+        assertEquals(2, layout.paneCount)
+        assertTrue(layout.isCompactRail)
+        assertFalse(layout.supportsTwoPaneSettings)
+    }
+
+    @Test
+    fun ultraWidePhoneLandscapeCapsAtTwoColumns() {
+        val layout = resolveWindowLayout(
+            windowWidthDp = 980.dp,
+            windowHeightDp = 412.dp,
+            foldPosture = FoldPosture.Compact
+        )
+
+        assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
+        assertEquals(2, layout.paneCount)
+        assertTrue(layout.isCompactRail)
+        assertFalse(layout.supportsTwoPaneSettings)
+    }
+
+    @Test
+    fun narrowPhoneLandscapeFallsBackToSingleColumnWithCompactRail() {
+        val layout = resolveWindowLayout(
+            windowWidthDp = 600.dp,
+            windowHeightDp = 360.dp,
+            foldPosture = FoldPosture.Compact
+        )
+
+        assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
         assertEquals(1, layout.paneCount)
+        assertTrue(layout.isCompactRail)
+        assertFalse(layout.supportsTwoPaneSettings)
     }
 
     @Test
@@ -48,6 +82,8 @@ class AdaptiveWindowLayoutTest {
         assertEquals(2, layout.paneCount)
         assertEquals(fold, layout.foldPosture)
         assertEquals(16.dp, layout.paneGap)
+        assertFalse(layout.isCompactRail)
+        assertTrue(layout.supportsTwoPaneSettings)
     }
 
     @Test
@@ -60,6 +96,8 @@ class AdaptiveWindowLayoutTest {
 
         assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
         assertEquals(2, layout.paneCount)
+        assertFalse(layout.isCompactRail)
+        assertTrue(layout.supportsTwoPaneSettings)
     }
 
     @Test
@@ -96,6 +134,8 @@ class AdaptiveWindowLayoutTest {
 
         assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
         assertEquals(3, layout.paneCount)
+        assertFalse(layout.isCompactRail)
+        assertTrue(layout.supportsTwoPaneSettings)
     }
 
     @Test
@@ -108,5 +148,7 @@ class AdaptiveWindowLayoutTest {
 
         assertEquals(UlamaLayoutMode.EXPANDED_RAIL, layout.mode)
         assertEquals(3, layout.paneCount)
+        assertFalse(layout.isCompactRail)
+        assertTrue(layout.supportsTwoPaneSettings)
     }
 }

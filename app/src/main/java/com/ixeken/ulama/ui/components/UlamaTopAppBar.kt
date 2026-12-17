@@ -137,14 +137,17 @@ fun UlamaTopAppBar(
  *
  * @param onClick Accion ejecutada al pulsar el boton.
  * @param isStacked Cuando es verdadero apila el icono sobre la etiqueta localizada Ajustes.
+ * @param showLabels Cuando es falso omite la etiqueta textual manteniendo blanco tactil de 48dp en celular horizontal.
  * @param modifier Modificador base de Compose.
  */
 @Composable
 fun UlamaSettingsButton(
     onClick: () -> Unit,
     isStacked: Boolean = false,
+    showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val showStackedLabel = isStacked && showLabels
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val settingsShape = rememberAnimatedShape(
@@ -160,13 +163,13 @@ fun UlamaSettingsButton(
         contentColor = MaterialTheme.colorScheme.primary,
         modifier = modifier
             .then(
-                if (isStacked) {
-                    Modifier.defaultMinSize(
+                when {
+                    showStackedLabel -> Modifier.defaultMinSize(
                         minWidth = UlamaTheme.dimensions.foldLeaguePillMinWidth,
                         minHeight = UlamaTheme.dimensions.minTouchTarget
                     )
-                } else {
-                    Modifier
+                    isStacked -> Modifier.defaultMinSize(minHeight = UlamaTheme.dimensions.minTouchTarget)
+                    else -> Modifier
                 }
             )
             .bounceClick(enabled = true, interactionSource = interactionSource)
@@ -177,7 +180,7 @@ fun UlamaSettingsButton(
                 onClick = onClick
             )
     ) {
-        if (isStacked) {
+        if (showStackedLabel) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
@@ -205,7 +208,13 @@ fun UlamaSettingsButton(
         } else {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(all = UlamaTheme.spacing.selectorPaddingVertical)
+                modifier = Modifier.padding(
+                    all = if (isStacked) {
+                        UlamaTheme.spacing.tabPaddingVertical
+                    } else {
+                        UlamaTheme.spacing.selectorPaddingVertical
+                    }
+                )
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_settings),
@@ -231,6 +240,7 @@ fun UlamaSettingsButton(
  * @param isStacked Cuando es verdadero apila el escudo sobre el nombre acotado en ancho para barra inferior Fold o riel lateral.
  * @param reserveIndicatorSpace Reserva la altura del micro paginado evitando saltos de layout al ocultarse.
  * @param fillWidth Cuando es verdadero expande la superficie al ancho completo del contenedor padre (ej. riel lateral).
+ * @param showLabels Cuando es falso oculta el nombre de la liga mostrando solo el emblema en el riel compacto.
  * @param modifier Modificador base de Compose.
  */
 @Composable
@@ -244,6 +254,7 @@ fun UlamaLeagueSelectorPill(
     isStacked: Boolean = false,
     reserveIndicatorSpace: Boolean = false,
     fillWidth: Boolean = false,
+    showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val isDark = UlamaTheme.isDark
@@ -436,54 +447,67 @@ fun UlamaLeagueSelectorPill(
                 },
                 label = "TopBarLeaguePillContent"
             ) { league ->
-                if (isStacked) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
-                        modifier = Modifier
-                            .then(
-                                if (fillWidth) {
-                                    Modifier.fillMaxWidth()
-                                } else {
-                                    Modifier.widthIn(
-                                        min = UlamaTheme.dimensions.foldLeaguePillMinWidth,
-                                        max = UlamaTheme.dimensions.foldLeaguePillMaxWidth
-                                    )
-                                }
-                            )
-                            .padding(
-                                horizontal = if (fillWidth) UlamaTheme.spacing.small else UlamaTheme.spacing.medium,
-                                vertical = UlamaTheme.spacing.tabPaddingVertical
-                            )
-                    ) {
-                        LeaguePillIcon(league = league, isDark = isDark)
-                        Text(
-                            text = stringResource(league.nameRes),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
+                when {
+                    isStacked && !showLabels -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+                                .padding(vertical = UlamaTheme.spacing.tabPaddingVertical)
+                        ) {
+                            LeaguePillIcon(league = league, isDark = isDark)
+                        }
                     }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(
-                            horizontal = UlamaTheme.spacing.selectorPaddingHorizontal,
-                            vertical = UlamaTheme.spacing.selectorPaddingVertical
-                        )
-                    ) {
-                        LeaguePillIcon(league = league, isDark = isDark)
-                        Spacer(modifier = Modifier.width(UlamaTheme.spacing.extraSmall))
-                        Text(
-                            text = stringResource(league.nameRes),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
+                    isStacked -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),
+                            modifier = Modifier
+                                .then(
+                                    if (fillWidth) {
+                                        Modifier.fillMaxWidth()
+                                    } else {
+                                        Modifier.widthIn(
+                                            min = UlamaTheme.dimensions.foldLeaguePillMinWidth,
+                                            max = UlamaTheme.dimensions.foldLeaguePillMaxWidth
+                                        )
+                                    }
+                                )
+                                .padding(
+                                    horizontal = if (fillWidth) UlamaTheme.spacing.small else UlamaTheme.spacing.medium,
+                                    vertical = UlamaTheme.spacing.tabPaddingVertical
+                                )
+                        ) {
+                            LeaguePillIcon(league = league, isDark = isDark)
+                            Text(
+                                text = stringResource(league.nameRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    else -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(
+                                horizontal = UlamaTheme.spacing.selectorPaddingHorizontal,
+                                vertical = UlamaTheme.spacing.selectorPaddingVertical
+                            )
+                        ) {
+                            LeaguePillIcon(league = league, isDark = isDark)
+                            Spacer(modifier = Modifier.width(UlamaTheme.spacing.extraSmall))
+                            Text(
+                                text = stringResource(league.nameRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

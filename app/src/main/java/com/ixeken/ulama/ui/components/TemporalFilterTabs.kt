@@ -19,13 +19,15 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  * @param onFilterSelected Callback invocado al elegir un filtro.
  * @param modifier Modificador base de Compose.
  * @param isVertical Cuando es verdadero despliega las pestanas apiladas verticalmente para tablet y computadora.
+ * @param showLabels Cuando es falso muestra solo los iconos con descripcion accesible en celular horizontal.
  */
 @Composable
 fun TemporalFilterTabs(
     selectedFilter: TemporalFilter,
     onFilterSelected: (TemporalFilter) -> Unit,
     modifier: Modifier = Modifier,
-    isVertical: Boolean = false
+    isVertical: Boolean = false,
+    showLabels: Boolean = true
 ) {
     UlamaSegmentedTabs(
         items = TemporalFilter.entries,
@@ -34,6 +36,7 @@ fun TemporalFilterTabs(
         label = { stringResource(it.titleRes) },
         iconRes = TemporalFilter::iconRes,
         isVertical = isVertical,
+        showLabels = showLabels,
         modifier = modifier
     )
 }

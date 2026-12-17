@@ -37,6 +37,7 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  * @param onQuickLeagueSelected Callback al cambiar de liga mediante gesto horizontal sobre la pildora.
  * @param showPagerIndicator Controla la visibilidad temporal del micro paginado bajo la pildora.
  * @param onLeaguePillDragChange Notifica el estado de arrastre horizontal sobre la pildora.
+ * @param showLabels Cuando es falso activa el riel compacto de 64dp solo iconos para celular en landscape.
  * @param modifier Modificador base de Compose.
  */
 @Composable
@@ -50,8 +51,15 @@ fun UlamaNavigationRail(
     onQuickLeagueSelected: (League, Int) -> Unit = { _, _ -> },
     showPagerIndicator: Boolean = true,
     onLeaguePillDragChange: (Boolean) -> Unit = {},
+    showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val railWidth = if (showLabels) {
+        UlamaTheme.dimensions.expandedRailWidth
+    } else {
+        UlamaTheme.dimensions.compactRailWidth
+    }
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -70,18 +78,23 @@ fun UlamaNavigationRail(
                     top = UlamaTheme.spacing.screenVertical,
                     bottom = UlamaTheme.spacing.screenVertical
                 )
-                .width(UlamaTheme.dimensions.expandedRailWidth)
+                .width(railWidth)
         ) {
             TemporalFilterTabs(
                 selectedFilter = selectedFilter,
                 onFilterSelected = onFilterSelected,
                 isVertical = true,
+                showLabels = showLabels,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+            Spacer(
+                modifier = Modifier.height(
+                    if (showLabels) UlamaTheme.spacing.contentSpacing else UlamaTheme.spacing.small
+                )
+            )
 
             UlamaLeagueSelectorPill(
                 selectedLeague = selectedLeague,
@@ -93,6 +106,7 @@ fun UlamaNavigationRail(
                 isStacked = true,
                 reserveIndicatorSpace = true,
                 fillWidth = true,
+                showLabels = showLabels,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -101,6 +115,7 @@ fun UlamaNavigationRail(
             UlamaSettingsButton(
                 onClick = onSettingsClick,
                 isStacked = true,
+                showLabels = showLabels,
                 modifier = Modifier.fillMaxWidth()
             )
         }

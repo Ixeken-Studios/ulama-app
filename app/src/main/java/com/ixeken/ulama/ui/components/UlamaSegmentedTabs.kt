@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
  * @param modifier Modificador base de Compose.
  * @param iconRes Proveedor opcional de recurso drawable Material Symbols para apilar sobre la etiqueta.
  * @param isVertical Cuando es verdadero apila las pestanas en columna para el riel lateral de tablet y computadora.
+ * @param showLabels Cuando es falso oculta las etiquetas textuales mostrando solo el icono con descripcion accesible.
  */
 @Composable
 fun <T> UlamaSegmentedTabs(
@@ -59,7 +60,8 @@ fun <T> UlamaSegmentedTabs(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     iconRes: ((T) -> Int?)? = null,
-    isVertical: Boolean = false
+    isVertical: Boolean = false,
+    showLabels: Boolean = true
 ) {
     if (isVertical) {
         Column(
@@ -74,6 +76,7 @@ fun <T> UlamaSegmentedTabs(
                     label = label,
                     iconRes = iconRes,
                     isVertical = true,
+                    showLabels = showLabels,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -93,6 +96,7 @@ fun <T> UlamaSegmentedTabs(
                     label = label,
                     iconRes = iconRes,
                     isVertical = false,
+                    showLabels = showLabels,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -108,6 +112,7 @@ private fun <T> SegmentedTabItem(
     label: @Composable (T) -> String,
     iconRes: ((T) -> Int?)?,
     isVertical: Boolean,
+    showLabels: Boolean,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -181,7 +186,14 @@ private fun <T> SegmentedTabItem(
             .padding(vertical = UlamaTheme.spacing.tabPaddingVertical)
     ) {
         val itemIconRes = iconRes?.invoke(item)
-        if (itemIconRes != null) {
+        if (itemIconRes != null && !showLabels) {
+            Icon(
+                painter = painterResource(itemIconRes),
+                contentDescription = label(item),
+                tint = { contentColorState.value },
+                modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+            )
+        } else if (itemIconRes != null) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.matrixGap),

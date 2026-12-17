@@ -27,12 +27,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -59,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -300,7 +303,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-                val layoutDirection = LocalLayoutDirection.current
                 val windowLayout = rememberUlamaWindowLayout()
                 val layoutMode = windowLayout.mode
                 val foldPosture = windowLayout.foldPosture
@@ -587,7 +589,8 @@ class MainActivity : ComponentActivity() {
                                     quickLeagues = quickLeagues,
                                     onQuickLeagueSelected = onQuickLeagueSelected,
                                     showPagerIndicator = showLeaguePagerIndicator,
-                                    onLeaguePillDragChange = onLeaguePillDragChange
+                                    onLeaguePillDragChange = onLeaguePillDragChange,
+                                    showLabels = !windowLayout.isCompactRail
                                 )
 
                                 Box(
@@ -595,10 +598,11 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                                         .padding(
                                             top = innerPadding.calculateTopPadding() + UlamaTheme.spacing.screenVertical,
                                             start = UlamaTheme.spacing.expandedRailContentGap,
-                                            end = innerPadding.calculateEndPadding(layoutDirection) + horizontalMargin
+                                            end = horizontalMargin
                                         )
                                 ) {
                                     leagueContent(
