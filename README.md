@@ -39,6 +39,12 @@
 - **Color Themes & Contrast:** Select between dynamic palette styles and customize dark mode, light mode, or system default.
 - **Favorite Teams & My Leagues:** Pin your favorite clubs and customize active tournaments to prioritize relevant matches at a glance.
 
+### Adaptive Multi-Device Support
+- **Phones (Portrait & Landscape):** Classic single-column layout in portrait, automatically switching to a compact `64dp` icon-only left navigation rail with up to 2 side-by-side columns in landscape while respecting display cutouts.
+- **Foldables:** Official Jetpack WindowManager posture detection with a thumb-friendly bottom bar (`UlamaFoldBottomBar`) and hinge-aware dual-pane layouts that keep matches, knockout brackets, and standings cleanly separated around the physical crease.
+- **Tablets & Desktop:** Left navigation rail (`UlamaNavigationRail`) paired with dynamic multi-pane grids of up to 3 columns (Matches, Knockout Bracket, and Standings), automatically substituting unused panels with extra match columns.
+- **Two-Pane Settings:** Canonical List-Detail Settings layout powered by Material 3 Adaptive `1.3.0` from unfolded Fold screens up to tablets and desktop, with native Predictive Back and hinge-safe spacing.
+
 ### 100% Privacy & Offline Friendly
 - **No Account Required:** Enjoy all features immediately with zero registration.
 - **Zero Ads & Trackers:** No telemetry libraries, analytics, or third-party advertising SDKs.
@@ -48,11 +54,21 @@
 
 ## Screenshots
 
+### Phones
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="220" alt="Match Center" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="220" alt="Standings" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="220" alt="Match Details" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="220" alt="Settings & Theming" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" width="200" alt="Live Match Center" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width="200" alt="Competitions & World Map" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width="200" alt="Match Stats & Details" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" width="200" alt="Tactical Lineups" />
+</p>
+
+### Phone Landscape, Fold & Two-Pane Settings
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width="420" alt="Phone Landscape with Compact Icon Rail" />
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/01.png" width="380" alt="Fold Dual-Pane Match Center & Bracket" />
+  <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/02.png" width="320" alt="Two-Pane Settings on Fold & Large Screens" />
 </p>
 
 ---
@@ -118,7 +134,7 @@ The compiled APKs will be located in: `app/build/outputs/apk/release/`
 ## License
 
 <p align="center">
-  <img src="https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceMIT/licencemit2.svg">
+  <img src="https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv32.svg">
 </p>
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.

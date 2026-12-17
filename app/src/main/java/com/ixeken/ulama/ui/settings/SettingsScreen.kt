@@ -2306,7 +2306,7 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
 /**
  * Subpantalla de Informacion de la aplicacion inspirada en Material 3 Expressive.
  * Despliega tarjetas independientes con esquinas redondeadas generosas para
- * presentar la identidad de Ulama, su version, la autoria de ixeken studios y la licencia MIT.
+ * presentar la identidad de Ulama, su version, la autoria de ixeken studios y la licencia GPL-3.0.
  *
  * @param onBackClick Accion para retornar a la vista principal de ajustes.
  */
@@ -2678,7 +2678,7 @@ private fun AboutSettingsContent(
                         modifier = Modifier.animateListEntry(index = 4, key = "about_repo")
                     )
 
-                    // Tarjeta interactiva para consultar la licencia MIT
+                    // Tarjeta interactiva para consultar la licencia GPL-3.0
                     AboutActionCard(
                         title = stringResource(R.string.settings_about_license_name),
                         icon = painterResource(R.drawable.ic_description),
@@ -3257,7 +3257,7 @@ private fun ThirdPartyBottomSheet(
 }
 
 /**
- * Hoja modal con los terminos de la licencia MIT de Ulama.
+ * Hoja modal con los terminos de la licencia GNU GPL v3.0 de Ulama.
  */
 @Composable
 private fun LicenseBottomSheet(

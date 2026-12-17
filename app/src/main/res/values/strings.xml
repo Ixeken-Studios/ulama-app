@@ -294,7 +294,7 @@
     <string name="settings_section_privacy">Privacidad</string>
     <string name="settings_section_privacy_desc">Cero telemetría y uso de red on-device</string>
     <string name="settings_section_about">Información de la app</string>
-    <string name="settings_section_about_desc">Versión 2.4.0 · Licencia MIT</string>
+    <string name="settings_section_about_desc">Versión 2.4.0 · Licencia GPL-3.0</string>
     <string name="settings_data_saver_title">Modo de ahorro de datos</string>
     <string name="settings_data_saver_on_desc">Activo · Solo muestra escudos ya guardados en caché sin descargar imágenes</string>
     <string name="settings_data_saver_off_desc">Evita descargar escudos nuevos en redes móviles usando solo los guardados en caché</string>
@@ -384,16 +384,16 @@
     <string name="settings_about_privacy_espn_title">Consultas a la API de ESPN</string>
     <string name="settings_about_privacy_espn_desc">Las consultas viajan directamente desde tu teléfono a las APIs públicas de ESPN. Solo se transmiten los datos técnicos estándares del protocolo HTTP requeridos para establecer la conexión, sin vincular ninguna identidad personal ni ubicación.</string>
 
-    <!-- Ajustes - Información de la App y Legal: Versión, marca mesoamericana, créditos de autor y licencia MIT -->
+    <!-- Ajustes - Información de la App y Legal: Versión, marca mesoamericana, créditos de autor y licencia GPL-3.0 -->
     <string name="settings_about_version_label">v2.4.0</string>
     <string name="settings_about_brand_description">El nombre evoca al ulama, el antiguo juego de pelota mesoamericano</string>
     <string name="settings_about_creator_label">Creado por</string>
     <string name="settings_about_creator_name">ixeken studios</string>
     <string name="settings_about_license_label">Licencia</string>
-    <string name="settings_about_license_name">Licencia MIT</string>
+    <string name="settings_about_license_name">Licencia GPL-3.0</string>
     <string name="settings_about_license_sheet_title">Licencia de software</string>
-    <string name="settings_about_license_sheet_subtitle">Licencia MIT · ixeken studios</string>
-    <string name="settings_about_license_text">Copyright (c) 2026 ixeken studios\n\nSe concede permiso, de forma gratuita, a cualquier persona que obtenga una copia de este software y de los archivos de documentación asociados, para utilizar el software sin restricción, incluyendo sin limitación los derechos de usar, copiar, modificar, fusionar, publicar, distribuir, sublicenciar y/o vender copias del software.</string>
+    <string name="settings_about_license_sheet_subtitle">GNU GPL v3.0 · ixeken studios</string>
+    <string name="settings_about_license_text">Copyright (C) 2026 ixeken studios\n\nEste programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la Licencia Pública General de GNU publicada por la Free Software Foundation, en su versión 3 (GPL-3.0).\n\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA, ni siquiera la garantía implícita de COMERCIABILIDAD o IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulta la Licencia Pública General de GNU para más detalles.</string>
     <string name="settings_about_license_dialog_close">Cerrar</string>
     <string name="settings_about_third_party_title">Licencias de terceros</string>
     <string name="settings_about_third_party_sheet_title">Fuentes y terceros</string>
