@@ -1,5 +1,7 @@
 package com.ixeken.ulama.ui.adaptive
 
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -150,5 +152,87 @@ class AdaptiveWindowLayoutTest {
         assertEquals(3, layout.paneCount)
         assertFalse(layout.isCompactRail)
         assertTrue(layout.supportsTwoPaneSettings)
+    }
+
+    @Test
+    fun settingsPaneDirectiveStaysSinglePaneOnPhonePortraitAndLandscape() {
+        val base = PaneScaffoldDirective(
+            maxHorizontalPartitions = 2,
+            horizontalPartitionSpacerSize = 24.dp,
+            maxVerticalPartitions = 1,
+            verticalPartitionSpacerSize = 0.dp,
+            defaultPanePreferredWidth = 360.dp,
+            excludedBounds = listOf(Rect(390f, 0f, 410f, 800f))
+        )
+        val portrait = resolveSettingsPaneDirective(base, UlamaWindowLayout.Compact)
+        val phoneLandscape = resolveSettingsPaneDirective(
+            baseDirective = base,
+            windowLayout = resolveWindowLayout(
+                windowWidthDp = 915.dp,
+                windowHeightDp = 412.dp,
+                foldPosture = FoldPosture.Compact
+            )
+        )
+
+        assertEquals(1, portrait.maxHorizontalPartitions)
+        assertTrue(portrait.excludedBounds.isEmpty())
+        assertEquals(1, phoneLandscape.maxHorizontalPartitions)
+        assertTrue(phoneLandscape.excludedBounds.isEmpty())
+    }
+
+    @Test
+    fun settingsPaneDirectiveUsesFoldHingeGutterAndLeftPaneWidth() {
+        val base = PaneScaffoldDirective(
+            maxHorizontalPartitions = 1,
+            horizontalPartitionSpacerSize = 0.dp,
+            maxVerticalPartitions = 1,
+            verticalPartitionSpacerSize = 0.dp,
+            defaultPanePreferredWidth = 360.dp,
+            excludedBounds = emptyList()
+        )
+        val foldLayout = resolveWindowLayout(
+            windowWidthDp = 800.dp,
+            windowHeightDp = 820.dp,
+            foldPosture = FoldPosture(
+                isFoldDualPane = true,
+                leftPaneWidth = 392.dp,
+                rightPaneWidth = 392.dp,
+                hingeGutter = 16.dp
+            )
+        )
+
+        val resolved = resolveSettingsPaneDirective(base, foldLayout)
+
+        assertEquals(2, resolved.maxHorizontalPartitions)
+        assertEquals(16.dp, resolved.horizontalPartitionSpacerSize)
+        assertEquals(392.dp, resolved.defaultPanePreferredWidth)
+    }
+
+    @Test
+    fun settingsPaneDirectiveUsesFixedListPaneWidthOnTabletAndDesktop() {
+        val base = PaneScaffoldDirective(
+            maxHorizontalPartitions = 1,
+            horizontalPartitionSpacerSize = 0.dp,
+            maxVerticalPartitions = 1,
+            verticalPartitionSpacerSize = 0.dp,
+            defaultPanePreferredWidth = 360.dp,
+            excludedBounds = emptyList()
+        )
+        val tabletLayout = resolveWindowLayout(
+            windowWidthDp = 1280.dp,
+            windowHeightDp = 800.dp,
+            foldPosture = FoldPosture.Compact
+        )
+
+        val resolved = resolveSettingsPaneDirective(
+            baseDirective = base,
+            windowLayout = tabletLayout,
+            listPaneWidthDp = 340.dp,
+            expandedPaneGapDp = 12.dp
+        )
+
+        assertEquals(2, resolved.maxHorizontalPartitions)
+        assertEquals(12.dp, resolved.horizontalPartitionSpacerSize)
+        assertEquals(340.dp, resolved.defaultPanePreferredWidth)
     }
 }

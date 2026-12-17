@@ -8,13 +8,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -29,13 +29,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +65,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.rememberBottomSheetState
@@ -72,7 +85,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import com.ixeken.ulama.data.update.GithubUpdateChecker
@@ -80,6 +92,7 @@ import com.ixeken.ulama.data.update.UpdateCheckResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -100,8 +113,12 @@ import com.ixeken.ulama.core.model.ColorPalette
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.ThemeMode
 import com.ixeken.ulama.service.MatchAlarmScheduler
+import com.ixeken.ulama.ui.adaptive.UlamaLayoutMode
+import com.ixeken.ulama.ui.adaptive.UlamaWindowLayout
+import com.ixeken.ulama.ui.adaptive.resolveSettingsPaneDirective
 import com.ixeken.ulama.ui.components.animateListEntry
 import com.ixeken.ulama.ui.components.bounceClick
+import com.ixeken.ulama.ui.components.rememberMorphingSegmentShape
 import com.ixeken.ulama.ui.theme.AmberPrimary
 import com.ixeken.ulama.ui.theme.AmberSecondaryContainer
 import com.ixeken.ulama.ui.theme.BluePrimary
@@ -114,10 +131,9 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
 import com.ixeken.ulama.ui.theme.VanillaWhite
 
 /**
- * Destinos de navegacion interna para la estructura jerarquica de ajustes.
+ * Subpantallas de detalle accesibles desde la raiz de ajustes y el panel derecho en Two-Pane.
  */
-private enum class SettingsDestination {
-    ROOT,
+private enum class SettingsDetailDestination {
     APPEARANCE,
     LANGUAGE,
     NOTIFICATIONS,
@@ -128,11 +144,13 @@ private enum class SettingsDestination {
 /**
  * Pantalla principal de ajustes inspirada en Google Pixel y Material 3 Expressive.
  * Unifica el color de todos los contenedores a [MaterialTheme.colorScheme.surfaceContainer],
- * organiza las secciones en tarjetas agrupadas con esquinas de 28dp y divisores sutiles,
- * e incorpora un selector de muestras de color y conmutadores con iconos en el thumb.
+ * organiza las secciones en tarjetas agrupadas con esquinas de 28dp y adopta
+ * [NavigableListDetailPaneScaffold] de Material 3 Adaptive 1.3.0 para desplegar dos paneles
+ * desde Fold desplegado hacia arriba respetando la bisagra fisica y Predictive Back nativo.
  *
  * @param appSettings Estado inmutable de preferencias de usuario.
  * @param currentLanguage Idioma activo a nivel de aplicacion.
+ * @param windowLayout Disposicion adaptativa activa resuelta por [com.ixeken.ulama.ui.adaptive.rememberUlamaWindowLayout].
  * @param onThemeModeChanged Callback al modificar el modo de tema oscuro.
  * @param onColorPaletteChanged Callback al alternar entre Dynamic Color y tema Ulama.
  * @param onMotionStyleChanged Callback al conmutar entre animaciones Expressive y Standard.
@@ -141,10 +159,12 @@ private enum class SettingsDestination {
  * @param onBackClick Accion para retornar a la pantalla principal.
  * @param modifier Modificador base de Compose.
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun SettingsScreen(
     appSettings: AppSettings,
     currentLanguage: AppLanguage = AppLanguage.SYSTEM,
+    windowLayout: UlamaWindowLayout = UlamaWindowLayout.Compact,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
     onMotionStyleChanged: (MotionStyle) -> Unit,
@@ -157,117 +177,152 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var destination by rememberSaveable { mutableStateOf(SettingsDestination.ROOT) }
-
-    BackHandler(enabled = destination != SettingsDestination.ROOT) {
-        destination = SettingsDestination.ROOT
+    val motion = UlamaTheme.motion
+    val coroutineScope = rememberCoroutineScope()
+    val listPaneWidth = UlamaTheme.dimensions.settingsListPaneWidth
+    val expandedPaneGap = UlamaTheme.spacing.expandedPaneGap
+    val baseDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val scaffoldDirective = remember(baseDirective, windowLayout, listPaneWidth, expandedPaneGap) {
+        resolveSettingsPaneDirective(
+            baseDirective = baseDirective,
+            windowLayout = windowLayout,
+            listPaneWidthDp = listPaneWidth,
+            expandedPaneGapDp = expandedPaneGap
+        )
     }
 
-    val motion = UlamaTheme.motion
+    val navigator = rememberListDetailPaneScaffoldNavigator<SettingsDetailDestination>(
+        scaffoldDirective = scaffoldDirective
+    )
+    val isTwoPane = navigator.scaffoldDirective.maxHorizontalPartitions > 1
+    val isFold = windowLayout.mode == UlamaLayoutMode.FOLD_DUAL_PANE
+    val activeDetail = navigator.currentDestination?.contentKey ?: SettingsDetailDestination.APPEARANCE
+    val selectedListDestination = if (isTwoPane) activeDetail else null
+
+    val openDestination: (SettingsDetailDestination) -> Unit = { target ->
+        coroutineScope.launch {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, target)
+        }
+    }
+    val navigateBackInSettings: () -> Unit = {
+        coroutineScope.launch {
+            if (!navigator.navigateBack()) {
+                onBackClick()
+            }
+        }
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxSize()
     ) {
-        AnimatedContent(
-            targetState = destination,
-            transitionSpec = {
-                val isForward = targetState != SettingsDestination.ROOT
+        val scaffoldModifier = when {
+            isFold -> Modifier.fillMaxSize()
+            isTwoPane -> Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth)
+            else -> Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        }
 
-                if (isForward) {
-                    (slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = motion.spatialSpec()
-                    ) + fadeIn(animationSpec = motion.effectsSpec()))
-                        .togetherWith(
-                            slideOutOfContainer(
-                                towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                targetOffset = { fullWidth -> fullWidth / 3 },
-                                animationSpec = motion.spatialSpec()
-                            ) + fadeOut(animationSpec = motion.effectsSpec())
-                        )
-                } else {
-                    (slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        initialOffset = { fullWidth -> -fullWidth / 3 },
-                        animationSpec = motion.spatialSpec()
-                    ) + fadeIn(animationSpec = motion.effectsSpec()))
-                        .togetherWith(
-                            slideOutOfContainer(
-                                towards = AnimatedContentTransitionScope.SlideDirection.End,
-                                animationSpec = motion.spatialSpec()
-                            ) + fadeOut(animationSpec = motion.effectsSpec())
-                        )
-                }
-            },
-            label = "SettingsDestinationTransition",
+        Box(
+            contentAlignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize()
-        ) { currentDestination ->
-            when (currentDestination) {
-                SettingsDestination.ROOT -> {
-                    SettingsRootContent(
-                        appSettings = appSettings,
-                        currentLanguage = currentLanguage,
-                        onDataSaverModeChanged = onDataSaverModeChanged,
-                        onNavigateToAppearance = { destination = SettingsDestination.APPEARANCE },
-                        onNavigateToLanguage = { destination = SettingsDestination.LANGUAGE },
-                        onNavigateToNotifications = { destination = SettingsDestination.NOTIFICATIONS },
-                        onNavigateToPermissions = { destination = SettingsDestination.PERMISSIONS },
-                        onNavigateToAbout = { destination = SettingsDestination.ABOUT },
-                        onBackClick = onBackClick
-                    )
+        ) {
+            NavigableListDetailPaneScaffold(
+                navigator = navigator,
+                modifier = scaffoldModifier,
+                listPane = {
+                    AnimatedPane {
+                        SettingsRootContent(
+                            appSettings = appSettings,
+                            currentLanguage = currentLanguage,
+                            selectedDestination = selectedListDestination,
+                            onDataSaverModeChanged = onDataSaverModeChanged,
+                            onNavigateToAppearance = { openDestination(SettingsDetailDestination.APPEARANCE) },
+                            onNavigateToLanguage = { openDestination(SettingsDetailDestination.LANGUAGE) },
+                            onNavigateToNotifications = { openDestination(SettingsDetailDestination.NOTIFICATIONS) },
+                            onNavigateToPermissions = { openDestination(SettingsDetailDestination.PERMISSIONS) },
+                            onNavigateToAbout = { openDestination(SettingsDetailDestination.ABOUT) },
+                            onBackClick = onBackClick
+                        )
+                    }
+                },
+                detailPane = {
+                    AnimatedPane {
+                        AnimatedContent(
+                            targetState = activeDetail,
+                            transitionSpec = {
+                                fadeIn(animationSpec = motion.effectsSpec()) togetherWith
+                                    fadeOut(animationSpec = motion.effectsSpec())
+                            },
+                            label = "SettingsDetailPaneContent",
+                            modifier = Modifier.fillMaxSize()
+                        ) { currentDetail ->
+                            when (currentDetail) {
+                                SettingsDetailDestination.APPEARANCE -> {
+                                    AppearanceSettingsContent(
+                                        appSettings = appSettings,
+                                        onThemeModeChanged = onThemeModeChanged,
+                                        onColorPaletteChanged = onColorPaletteChanged,
+                                        onMotionStyleChanged = onMotionStyleChanged,
+                                        showBackButton = !isTwoPane,
+                                        onBackClick = navigateBackInSettings
+                                    )
+                                }
+                                SettingsDetailDestination.LANGUAGE -> {
+                                    LanguageSettingsContent(
+                                        currentLanguage = currentLanguage,
+                                        onAppLanguageChanged = onAppLanguageChanged,
+                                        showBackButton = !isTwoPane,
+                                        onBackClick = navigateBackInSettings
+                                    )
+                                }
+                                SettingsDetailDestination.NOTIFICATIONS -> {
+                                    NotificationsSettingsContent(
+                                        appSettings = appSettings,
+                                        onNotificationLeadMinutesChanged = onNotificationLeadMinutesChanged,
+                                        onAutoFollowFavoritesChanged = onAutoFollowFavoritesChanged,
+                                        onNavigateToPermissions = { openDestination(SettingsDetailDestination.PERMISSIONS) },
+                                        showBackButton = !isTwoPane,
+                                        onBackClick = navigateBackInSettings
+                                    )
+                                }
+                                SettingsDetailDestination.PERMISSIONS -> {
+                                    PermissionsSettingsContent(
+                                        showBackButton = !isTwoPane,
+                                        onBackClick = navigateBackInSettings
+                                    )
+                                }
+                                SettingsDetailDestination.ABOUT -> {
+                                    AboutSettingsContent(
+                                        appSettings = appSettings,
+                                        onCheckUpdatesOnStartChanged = onCheckUpdatesOnStartChanged,
+                                        onShowWalkthrough = onShowWalkthrough,
+                                        showBackButton = !isTwoPane,
+                                        onBackClick = navigateBackInSettings
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                SettingsDestination.APPEARANCE -> {
-                    AppearanceSettingsContent(
-                        appSettings = appSettings,
-                        onThemeModeChanged = onThemeModeChanged,
-                        onColorPaletteChanged = onColorPaletteChanged,
-                        onMotionStyleChanged = onMotionStyleChanged,
-                        onBackClick = { destination = SettingsDestination.ROOT }
-                    )
-                }
-                SettingsDestination.LANGUAGE -> {
-                    LanguageSettingsContent(
-                        currentLanguage = currentLanguage,
-                        onAppLanguageChanged = onAppLanguageChanged,
-                        onBackClick = { destination = SettingsDestination.ROOT }
-                    )
-                }
-                SettingsDestination.NOTIFICATIONS -> {
-                    NotificationsSettingsContent(
-                        appSettings = appSettings,
-                        onNotificationLeadMinutesChanged = onNotificationLeadMinutesChanged,
-                        onAutoFollowFavoritesChanged = onAutoFollowFavoritesChanged,
-                        onNavigateToPermissions = { destination = SettingsDestination.PERMISSIONS },
-                        onBackClick = { destination = SettingsDestination.ROOT }
-                    )
-                }
-                SettingsDestination.PERMISSIONS -> {
-                    PermissionsSettingsContent(
-                        onBackClick = { destination = SettingsDestination.ROOT }
-                    )
-                }
-                SettingsDestination.ABOUT -> {
-                    AboutSettingsContent(
-                        appSettings = appSettings,
-                        onCheckUpdatesOnStartChanged = onCheckUpdatesOnStartChanged,
-                        onShowWalkthrough = onShowWalkthrough,
-                        onBackClick = { destination = SettingsDestination.ROOT }
-                    )
-                }
-            }
+            )
         }
     }
 }
 
 /**
  * Vista raiz de ajustes organizada en un contenedor agrupado para preferencias del sistema
- * y una tarjeta independiente para la informacion de la aplicacion y su version.
+ * y tarjetas independientes para Modo de ahorro de datos e Informacion de la aplicacion.
  */
 @Composable
 private fun SettingsRootContent(
     appSettings: AppSettings,
     currentLanguage: AppLanguage,
+    selectedDestination: SettingsDetailDestination? = null,
     onDataSaverModeChanged: (Boolean) -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToLanguage: () -> Unit,
@@ -349,118 +404,118 @@ private fun SettingsRootContent(
                 val languageSummary = buildLanguageSummary(currentLanguage)
                 val notificationsSummary = buildNotificationsSummary(appSettings)
 
-                val topShape = RoundedCornerShape(
-                    topStart = UlamaTheme.shapes.cardRestRadius,
-                    topEnd = UlamaTheme.shapes.cardRestRadius,
-                    bottomStart = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    bottomEnd = UlamaTheme.shapes.cardConnectedInnerRadius
+                val restRadius = UlamaTheme.shapes.cardRestRadius
+                val innerRadius = UlamaTheme.shapes.cardConnectedInnerRadius
+                val activeRadius = UlamaTheme.shapes.listSegmentActiveRadius
+
+                val isAppearanceSelected = selectedDestination == SettingsDetailDestination.APPEARANCE
+                val isLanguageSelected = selectedDestination == SettingsDetailDestination.LANGUAGE
+                val isNotificationsSelected = selectedDestination == SettingsDetailDestination.NOTIFICATIONS
+                val isPermissionsSelected = selectedDestination == SettingsDetailDestination.PERMISSIONS
+                val isAboutSelected = selectedDestination == SettingsDetailDestination.ABOUT
+
+                val appearanceShape = rememberMorphingSegmentShape(
+                    isMorphed = isAppearanceSelected,
+                    topStartRest = restRadius,
+                    topEndRest = restRadius,
+                    bottomEndRest = innerRadius,
+                    bottomStartRest = innerRadius,
+                    topStartMorphed = activeRadius
                 )
-                val middleShape = RoundedCornerShape(
-                    topStart = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    topEnd = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    bottomStart = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    bottomEnd = UlamaTheme.shapes.cardConnectedInnerRadius
+                val languageShape = rememberMorphingSegmentShape(
+                    isMorphed = isLanguageSelected,
+                    topStartRest = innerRadius,
+                    topEndRest = innerRadius,
+                    bottomEndRest = innerRadius,
+                    bottomStartRest = innerRadius,
+                    topStartMorphed = activeRadius
+                )
+                val notificationsShape = rememberMorphingSegmentShape(
+                    isMorphed = isNotificationsSelected,
+                    topStartRest = innerRadius,
+                    topEndRest = innerRadius,
+                    bottomEndRest = innerRadius,
+                    bottomStartRest = innerRadius,
+                    topStartMorphed = activeRadius
+                )
+                val permissionsShape = rememberMorphingSegmentShape(
+                    isMorphed = isPermissionsSelected,
+                    topStartRest = innerRadius,
+                    topEndRest = innerRadius,
+                    bottomEndRest = innerRadius,
+                    bottomStartRest = innerRadius,
+                    topStartMorphed = activeRadius
                 )
                 val bottomShape = RoundedCornerShape(
-                    topStart = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    topEnd = UlamaTheme.shapes.cardConnectedInnerRadius,
-                    bottomStart = UlamaTheme.shapes.cardRestRadius,
-                    bottomEnd = UlamaTheme.shapes.cardRestRadius
+                    topStart = innerRadius,
+                    topEnd = innerRadius,
+                    bottomStart = restRadius,
+                    bottomEnd = restRadius
                 )
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.connectedCardSpacing),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Surface(
-                        shape = topShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateListEntry(index = 0, key = "settings_root_appearance")
-                    ) {
-                        SettingsCategoryRow(
-                            title = stringResource(R.string.settings_section_appearance),
-                            description = appearanceSummary,
-                            icon = painterResource(R.drawable.ic_palette),
-                            iconContentDescription = stringResource(R.string.cd_settings_palette),
-                            onClick = onNavigateToAppearance,
-                            shape = topShape
-                        )
-                    }
+                    SettingsCategoryRow(
+                        title = stringResource(R.string.settings_section_appearance),
+                        description = appearanceSummary,
+                        icon = painterResource(R.drawable.ic_palette),
+                        iconContentDescription = stringResource(R.string.cd_settings_palette),
+                        isSelected = isAppearanceSelected,
+                        onClick = onNavigateToAppearance,
+                        shape = appearanceShape,
+                        modifier = Modifier.animateListEntry(index = 0, key = "settings_root_appearance")
+                    )
 
-                    Surface(
-                        shape = middleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateListEntry(index = 1, key = "settings_root_language")
-                    ) {
-                        SettingsCategoryRow(
-                            title = stringResource(R.string.settings_section_language),
-                            description = languageSummary,
-                            icon = painterResource(R.drawable.ic_language),
-                            iconContentDescription = stringResource(R.string.cd_settings_language),
-                            onClick = onNavigateToLanguage,
-                            shape = middleShape
-                        )
-                    }
+                    SettingsCategoryRow(
+                        title = stringResource(R.string.settings_section_language),
+                        description = languageSummary,
+                        icon = painterResource(R.drawable.ic_language),
+                        iconContentDescription = stringResource(R.string.cd_settings_language),
+                        isSelected = isLanguageSelected,
+                        onClick = onNavigateToLanguage,
+                        shape = languageShape,
+                        modifier = Modifier.animateListEntry(index = 1, key = "settings_root_language")
+                    )
 
-                    Surface(
-                        shape = middleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateListEntry(index = 2, key = "settings_root_notifications")
-                    ) {
-                        SettingsCategoryRow(
-                            title = stringResource(R.string.settings_section_notifications),
-                            description = notificationsSummary,
-                            icon = painterResource(R.drawable.ic_notifications),
-                            iconContentDescription = stringResource(R.string.cd_settings_notifications),
-                            onClick = onNavigateToNotifications,
-                            shape = middleShape
-                        )
-                    }
+                    SettingsCategoryRow(
+                        title = stringResource(R.string.settings_section_notifications),
+                        description = notificationsSummary,
+                        icon = painterResource(R.drawable.ic_notifications),
+                        iconContentDescription = stringResource(R.string.cd_settings_notifications),
+                        isSelected = isNotificationsSelected,
+                        onClick = onNavigateToNotifications,
+                        shape = notificationsShape,
+                        modifier = Modifier.animateListEntry(index = 2, key = "settings_root_notifications")
+                    )
 
-                    Surface(
-                        shape = middleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateListEntry(index = 3, key = "settings_root_permissions")
-                    ) {
-                        SettingsCategoryRow(
-                            title = stringResource(R.string.settings_section_permissions),
-                            description = stringResource(R.string.settings_section_permissions_desc),
-                            icon = painterResource(R.drawable.ic_settings),
-                            iconContentDescription = stringResource(R.string.cd_settings_permissions),
-                            onClick = onNavigateToPermissions,
-                            shape = middleShape
-                        )
-                    }
+                    SettingsCategoryRow(
+                        title = stringResource(R.string.settings_section_permissions),
+                        description = stringResource(R.string.settings_section_permissions_desc),
+                        icon = painterResource(R.drawable.ic_settings),
+                        iconContentDescription = stringResource(R.string.cd_settings_permissions),
+                        isSelected = isPermissionsSelected,
+                        onClick = onNavigateToPermissions,
+                        shape = permissionsShape,
+                        modifier = Modifier.animateListEntry(index = 3, key = "settings_root_permissions")
+                    )
 
-                    Surface(
+                    SettingsCategoryRow(
+                        title = stringResource(R.string.settings_section_privacy),
+                        description = stringResource(R.string.settings_section_privacy_desc),
+                        icon = painterResource(R.drawable.ic_security),
+                        iconContentDescription = stringResource(R.string.cd_settings_privacy),
+                        isSelected = false,
+                        onClick = { showPrivacySheet = true },
                         shape = bottomShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateListEntry(index = 4, key = "settings_root_privacy")
-                    ) {
-                        SettingsCategoryRow(
-                            title = stringResource(R.string.settings_section_privacy),
-                            description = stringResource(R.string.settings_section_privacy_desc),
-                            icon = painterResource(R.drawable.ic_security),
-                            iconContentDescription = stringResource(R.string.cd_settings_privacy),
-                            onClick = { showPrivacySheet = true },
-                            shape = bottomShape
-                        )
-                    }
+                        modifier = Modifier.animateListEntry(index = 4, key = "settings_root_privacy")
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.medium))
 
-                val standaloneShape = RoundedCornerShape(UlamaTheme.shapes.cardRestRadius)
+                val standaloneShape = RoundedCornerShape(restRadius)
 
                 Surface(
                     shape = standaloneShape,
@@ -488,29 +543,24 @@ private fun SettingsRootContent(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.medium))
 
-                Surface(
+                SettingsCategoryRow(
+                    title = stringResource(R.string.settings_section_about),
+                    description = stringResource(R.string.settings_section_about_desc),
+                    icon = painterResource(R.drawable.ic_info),
+                    iconContentDescription = stringResource(R.string.cd_settings_info),
+                    isSelected = isAboutSelected,
+                    onClick = onNavigateToAbout,
                     shape = standaloneShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateListEntry(index = 6, key = "settings_root_about")
-                ) {
-                    SettingsCategoryRow(
-                        title = stringResource(R.string.settings_section_about),
-                        description = stringResource(R.string.settings_section_about_desc),
-                        icon = painterResource(R.drawable.ic_info),
-                        iconContentDescription = stringResource(R.string.cd_settings_info),
-                        onClick = onNavigateToAbout,
-                        shape = standaloneShape
-                    )
-                }
+                    modifier = Modifier.animateListEntry(index = 6, key = "settings_root_about")
+                )
             }
         }
     }
 }
 
 /**
- * Fila interactiva de categoria de ajustes con distintivo circular pastel y ondulacion tactil integrada.
+ * Fila interactiva de categoria de ajustes con distintivo circular pastel, resaltado
+ * Material 3 Expressive en modo Two-Pane con lectura diferida en fase de dibujado y Clip Before Click.
  */
 @Composable
 private fun SettingsCategoryRow(
@@ -520,32 +570,77 @@ private fun SettingsCategoryRow(
     iconContentDescription: String,
     badgeColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     iconTint: Color = MaterialTheme.colorScheme.primary,
+    isSelected: Boolean = false,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     shape: Shape = UlamaTheme.shapes.card
 ) {
+    val motion = UlamaTheme.motion
+    val colorSpec = motion.effectsSpec<Color>()
+    val containerColorState = animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = colorSpec,
+        label = "SettingsCategoryContainerColor"
+    )
+    val badgeColorState = animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else badgeColor,
+        animationSpec = colorSpec,
+        label = "SettingsCategoryBadgeColor"
+    )
+    val iconTintState = animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else iconTint,
+        animationSpec = colorSpec,
+        label = "SettingsCategoryIconTint"
+    )
+    val titleColorState = animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = colorSpec,
+        label = "SettingsCategoryTitleColor"
+    )
+    val descriptionColorState = animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorSpec,
+        label = "SettingsCategoryDescColor"
+    )
+
     val interactionSource = remember { MutableInteractionSource() }
-    val clickableModifier = if (onClick != null) {
+    val rowModifier = if (onClick != null) {
         modifier
             .fillMaxWidth()
             .bounceClick(enabled = true, interactionSource = interactionSource)
             .clip(shape)
+            .drawBehind { drawRect(containerColorState.value) }
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
                 onClick = onClick
             )
     } else {
-        modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .drawBehind { drawRect(containerColorState.value) }
     }
 
-    Box(modifier = clickableModifier) {
+    Box(modifier = rowModifier) {
         ListItem(
             supportingContent = {
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = { descriptionColorState.value }
                 )
             },
             leadingContent = {
@@ -553,13 +648,13 @@ private fun SettingsCategoryRow(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(badgeColor),
+                        .drawBehind { drawRect(badgeColorState.value) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = icon,
                         contentDescription = iconContentDescription,
-                        tint = iconTint,
+                        tint = { iconTintState.value },
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -571,11 +666,69 @@ private fun SettingsCategoryRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = { titleColorState.value }
             )
         }
     }
+}
+
+/**
+ * Barra superior flexible compartida por las cinco subpantallas de ajustes.
+ * Oculta el boton de retroceso cuando el detalle se muestra en paralelo en modo Two-Pane.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSubscreenTopAppBar(
+    @StringRes titleRes: Int,
+    showBackButton: Boolean,
+    onBackClick: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior
+) {
+    LargeFlexibleTopAppBar(
+        title = {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(titleRes),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        navigationIcon = {
+            if (showBackButton) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier
+                        .padding(start = UlamaTheme.spacing.small)
+                        .size(UlamaTheme.dimensions.minTouchTarget)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.cd_back_button),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        actions = {
+            if (showBackButton) {
+                Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
+            }
+        },
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            navigationIconContentColor = MaterialTheme.colorScheme.primary
+        )
+    )
 }
 
 /**
@@ -588,6 +741,7 @@ private fun AppearanceSettingsContent(
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
     onMotionStyleChanged: (MotionStyle) -> Unit,
+    showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -598,45 +752,11 @@ private fun AppearanceSettingsContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_appearance),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .padding(start = UlamaTheme.spacing.small)
-                            .size(UlamaTheme.dimensions.minTouchTarget)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.cd_back_button),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.primary
-                )
+            SettingsSubscreenTopAppBar(
+                titleRes = R.string.settings_section_appearance,
+                showBackButton = showBackButton,
+                onBackClick = onBackClick,
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
@@ -1584,6 +1704,7 @@ private fun buildNotificationsSummary(settings: AppSettings): String {
 private fun LanguageSettingsContent(
     currentLanguage: AppLanguage,
     onAppLanguageChanged: (AppLanguage) -> Unit,
+    showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -1594,45 +1715,11 @@ private fun LanguageSettingsContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_language),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .padding(start = UlamaTheme.spacing.small)
-                            .size(UlamaTheme.dimensions.minTouchTarget)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.cd_back_button),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.primary
-                )
+            SettingsSubscreenTopAppBar(
+                titleRes = R.string.settings_section_language,
+                showBackButton = showBackButton,
+                onBackClick = onBackClick,
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
@@ -1787,6 +1874,7 @@ private fun NotificationsSettingsContent(
     onNotificationLeadMinutesChanged: (Int) -> Unit,
     onAutoFollowFavoritesChanged: (Boolean) -> Unit,
     onNavigateToPermissions: () -> Unit,
+    showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -1834,45 +1922,11 @@ private fun NotificationsSettingsContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_notifications),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .padding(start = UlamaTheme.spacing.small)
-                            .size(UlamaTheme.dimensions.minTouchTarget)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.cd_back_button),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.primary
-                )
+            SettingsSubscreenTopAppBar(
+                titleRes = R.string.settings_section_notifications,
+                showBackButton = showBackButton,
+                onBackClick = onBackClick,
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
@@ -2027,6 +2081,7 @@ private fun NotificationsSettingsContent(
  */
 @Composable
 private fun PermissionsSettingsContent(
+    showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -2083,45 +2138,11 @@ private fun PermissionsSettingsContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_permissions),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .padding(start = UlamaTheme.spacing.small)
-                            .size(UlamaTheme.dimensions.minTouchTarget)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.cd_back_button),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.primary
-                )
+            SettingsSubscreenTopAppBar(
+                titleRes = R.string.settings_section_permissions,
+                showBackButton = showBackButton,
+                onBackClick = onBackClick,
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
@@ -2294,6 +2315,7 @@ private fun AboutSettingsContent(
     appSettings: AppSettings,
     onCheckUpdatesOnStartChanged: (Boolean) -> Unit,
     onShowWalkthrough: () -> Unit,
+    showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2555,45 +2577,11 @@ private fun AboutSettingsContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_about),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier
-                            .padding(start = UlamaTheme.spacing.small)
-                            .size(UlamaTheme.dimensions.minTouchTarget)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.cd_back_button),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.size(UlamaTheme.dimensions.minTouchTarget))
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.primary
-                )
+            SettingsSubscreenTopAppBar(
+                titleRes = R.string.settings_section_about,
+                showBackButton = showBackButton,
+                onBackClick = onBackClick,
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->

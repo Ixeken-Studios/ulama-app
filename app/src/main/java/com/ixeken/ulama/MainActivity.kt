@@ -342,6 +342,7 @@ class MainActivity : ComponentActivity() {
                     SettingsScreen(
                         appSettings = appSettings,
                         currentLanguage = LocaleHelper.getCurrentLanguage(context),
+                        windowLayout = windowLayout,
                         onThemeModeChanged = settingsRepository::setThemeMode,
                         onColorPaletteChanged = settingsRepository::setColorPalette,
                         onMotionStyleChanged = settingsRepository::setMotionStyle,

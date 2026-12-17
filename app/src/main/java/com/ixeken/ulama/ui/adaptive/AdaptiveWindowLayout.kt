@@ -1,5 +1,6 @@
 package com.ixeken.ulama.ui.adaptive
 
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import com.ixeken.ulama.ui.theme.DimExpandedThreePaneMinWidth
 import com.ixeken.ulama.ui.theme.DimFoldMinHeight
 import com.ixeken.ulama.ui.theme.DimFoldMinPaneWidth
 import com.ixeken.ulama.ui.theme.DimMaxContentWidth
+import com.ixeken.ulama.ui.theme.DimSettingsListPaneWidth
 import com.ixeken.ulama.ui.theme.SpaceMedium
 import com.ixeken.ulama.ui.theme.SpaceNormal
 import com.ixeken.ulama.ui.theme.UlamaTheme
@@ -118,6 +120,40 @@ internal fun resolveWindowLayout(
         paneCount = paneCount,
         paneGap = paneGapDp,
         isCompactRail = isCompactRail
+    )
+}
+
+/**
+ * Adapta la directiva canonica de Material 3 Adaptive para Ajustes Two-Pane segun [windowLayout].
+ * Activa dos paneles exclusivamente desde Fold desplegado hacia arriba (incluyendo postura plana
+ * de 180 grados respetando [FoldPosture.hingeGutter]) y conserva un solo panel en celular vertical
+ * y celular horizontal.
+ */
+internal fun resolveSettingsPaneDirective(
+    baseDirective: PaneScaffoldDirective,
+    windowLayout: UlamaWindowLayout,
+    listPaneWidthDp: Dp = DimSettingsListPaneWidth,
+    expandedPaneGapDp: Dp = SpaceMedium
+): PaneScaffoldDirective {
+    if (!windowLayout.supportsTwoPaneSettings) {
+        return baseDirective.copy(
+            maxHorizontalPartitions = 1,
+            excludedBounds = emptyList()
+        )
+    }
+
+    val isFold = windowLayout.mode == UlamaLayoutMode.FOLD_DUAL_PANE
+    val spacerSize = if (isFold) windowLayout.foldPosture.hingeGutter else expandedPaneGapDp
+    val preferredWidth = if (isFold && windowLayout.foldPosture.leftPaneWidth > 0.dp) {
+        windowLayout.foldPosture.leftPaneWidth
+    } else {
+        listPaneWidthDp
+    }
+
+    return baseDirective.copy(
+        maxHorizontalPartitions = 2,
+        horizontalPartitionSpacerSize = spacerSize,
+        defaultPanePreferredWidth = preferredWidth
     )
 }
 

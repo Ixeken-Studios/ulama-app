@@ -413,8 +413,8 @@
     <string name="settings_about_changelog_title">Changelog</string>
     <string name="settings_about_changelog_sheet_title">What\'s new</string>
     <string name="settings_about_changelog_sheet_subtitle">Version 2.4.0 · Features and improvements</string>
-    <string name="settings_about_changelog_adaptive_title">Fold, tablet, and desktop support</string>
-    <string name="settings_about_changelog_adaptive_desc">New adaptive layouts with a bottom bar and dual-pane view on Fold, plus a left navigation rail with up to 3 dynamic columns on tablets and desktop.</string>
+    <string name="settings_about_changelog_adaptive_title">Landscape, Fold, tablet, and desktop</string>
+    <string name="settings_about_changelog_adaptive_desc">New adaptive layouts with a compact icon rail in phone landscape, bottom bar and dual-pane view on Fold, left rail with up to 3 columns on tablets and desktop, plus two-pane Settings on Fold and larger screens.</string>
     <string name="settings_about_changelog_cups_title">Three new cup tournaments</string>
     <string name="settings_about_changelog_cups_desc">Added Copa del Rey, FA Cup, and Carabao Cup with full round support, 32-team knockout brackets, and club tracking.</string>
     <string name="settings_about_changelog_ui_title">Improved UI</string>
