@@ -46,8 +46,10 @@ val DimFoldLeaguePillMinWidth: Dp = 88.dp
 val DimFoldLeaguePillMaxWidth: Dp = 148.dp
 val DimFoldBottomBarMinHeight: Dp = 64.dp
 val DimExpandedRailWidth: Dp = 92.dp
+val DimCompactRailWidth: Dp = 64.dp
 val DimExpandedThreePaneMinWidth: Dp = 840.dp
 val DimMaxExpandedContentWidth: Dp = 1800.dp
+val DimSettingsListPaneWidth: Dp = 340.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -91,8 +93,10 @@ data class UlamaDimensions(
     val foldLeaguePillMaxWidth: Dp = DimFoldLeaguePillMaxWidth,
     val foldBottomBarMinHeight: Dp = DimFoldBottomBarMinHeight,
     val expandedRailWidth: Dp = DimExpandedRailWidth,
+    val compactRailWidth: Dp = DimCompactRailWidth,
     val expandedThreePaneMinWidth: Dp = DimExpandedThreePaneMinWidth,
-    val maxExpandedContentWidth: Dp = DimMaxExpandedContentWidth
+    val maxExpandedContentWidth: Dp = DimMaxExpandedContentWidth,
+    val settingsListPaneWidth: Dp = DimSettingsListPaneWidth
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }
