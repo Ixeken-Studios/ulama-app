@@ -56,15 +56,23 @@
 
 ### Phones
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" width="200" alt="Live Match Center" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width="200" alt="Competitions & World Map" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width="200" alt="Match Stats & Details" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" width="200" alt="Tactical Lineups" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" width="170" alt="Live Match Center" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.png" width="170" alt="Upcoming Fixtures" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width="170" alt="Competitions & World Map" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07.png" width="170" alt="Knockout Bracket & Standings" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width="170" alt="32-Team World Cup Bracket" />
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" width="170" alt="Pre-Match & Head-to-Head" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width="170" alt="Match Stats & Details" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" width="170" alt="Tactical Lineups" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05.png" width="170" alt="Match Events Timeline" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" width="170" alt="Settings & Customization" />
 </p>
 
 ### Phone Landscape, Fold & Two-Pane Settings
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width="420" alt="Phone Landscape with Compact Icon Rail" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width="460" alt="Phone Landscape with Compact Icon Rail" />
 </p>
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/01.png" width="380" alt="Fold Dual-Pane Match Center & Bracket" />
