@@ -2,6 +2,9 @@ package com.ixeken.ulama.ui.components.detail
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +51,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.Match
@@ -220,17 +224,34 @@ fun MatchDetailBottomSheet(
                         }
                     }
 
+                    // Comparte el calculo de colapso entre gestos en la cabecera/pestanas y el scroll de las paginas
+                    val consumeHeaderScroll: (Float) -> Float = { deltaY ->
+                        val canCollapse = deltaY < 0f && headerHeightPx > 0f && headerOffsetPx > -headerHeightPx
+                        val canExpand = deltaY > 0f && headerHeightPx > 0f && headerOffsetPx < 0f
+                        if (canCollapse || canExpand) {
+                            val newOffset = (headerOffsetPx + deltaY).coerceIn(-headerHeightPx, 0f)
+                            val consumedY = newOffset - headerOffsetPx
+                            headerOffsetPx = newOffset
+                            consumedY
+                        } else {
+                            0f
+                        }
+                    }
+
+                    // Permite colapsar la cabecera arrastrando directamente sobre ella cuando el pager queda sin altura (ej. landscape)
+                    val headerScrollState = rememberScrollableState { delta ->
+                        consumeHeaderScroll(delta)
+                    }
+
                     // Coordina el colapso antes del scroll interno y expande antes de arrastrar para cerrar el sheet
                     val headerNestedScrollConnection = remember {
                         object : NestedScrollConnection {
                             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                if (available.y < 0f && headerHeightPx > 0f && headerOffsetPx > -headerHeightPx) {
-                                    val newOffset = (headerOffsetPx + available.y).coerceIn(-headerHeightPx, 0f)
-                                    val consumedY = newOffset - headerOffsetPx
-                                    headerOffsetPx = newOffset
-                                    return Offset(0f, consumedY)
+                                return if (available.y < 0f) {
+                                    Offset(0f, consumeHeaderScroll(available.y))
+                                } else {
+                                    Offset.Zero
                                 }
-                                return Offset.Zero
                             }
 
                             override fun onPostScroll(
@@ -238,13 +259,11 @@ fun MatchDetailBottomSheet(
                                 available: Offset,
                                 source: NestedScrollSource
                             ): Offset {
-                                if (available.y > 0f && headerHeightPx > 0f && headerOffsetPx < 0f) {
-                                    val newOffset = (headerOffsetPx + available.y).coerceIn(-headerHeightPx, 0f)
-                                    val consumedY = newOffset - headerOffsetPx
-                                    headerOffsetPx = newOffset
-                                    return Offset(0f, consumedY)
+                                return if (available.y > 0f) {
+                                    Offset(0f, consumeHeaderScroll(available.y))
+                                } else {
+                                    Offset.Zero
                                 }
-                                return Offset.Zero
                             }
                         }
                     }
@@ -262,80 +281,95 @@ fun MatchDetailBottomSheet(
                             .fillMaxWidth()
                             .nestedScroll(headerNestedScrollConnection)
                     ) {
-                        // Colapso aislado en fases de layout y dibujado para no recomponer ni cabecera ni pestanas
-                        Box(
+                        // Agrupa cabecera y pestanas en un scrollable vertical para que nunca bloqueen la vista en pantallas bajas
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clipToBounds()
-                                .layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                                    val offset = headerOffsetPx.roundToInt().coerceIn(-placeable.height, 0)
-                                    val visibleHeight = (placeable.height + offset).coerceAtLeast(0)
-                                    layout(placeable.width, visibleHeight) {
-                                        placeable.placeRelative(0, offset)
-                                    }
-                                }
+                                .scrollable(
+                                    state = headerScrollState,
+                                    orientation = Orientation.Vertical,
+                                    overscrollEffect = null
+                                )
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                            // Colapso aislado en fases de layout y dibujado para no recomponer ni cabecera ni pestanas
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .onSizeChanged { size ->
-                                        val newHeight = size.height.toFloat()
-                                        val wasCollapsed = headerHeightPx > 0f && headerOffsetPx <= -headerHeightPx + 1f
-                                        headerHeightPx = newHeight
-                                        headerOffsetPx = if (wasCollapsed) {
-                                            -newHeight
-                                        } else {
-                                            headerOffsetPx.coerceIn(-newHeight, 0f)
+                                    .weight(1f, fill = false)
+                                    .clipToBounds()
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(
+                                            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                                        )
+                                        val offset = headerOffsetPx.roundToInt().coerceIn(-placeable.height, 0)
+                                        val visibleHeight = (placeable.height + offset).coerceIn(0, constraints.maxHeight)
+                                        layout(placeable.width, visibleHeight) {
+                                            placeable.placeRelative(0, offset)
                                         }
-                                    }
-                                    .graphicsLayer {
-                                        val progress = if (headerHeightPx > 0f) {
-                                            1f + (headerOffsetPx / headerHeightPx)
-                                        } else {
-                                            1f
-                                        }
-                                        alpha = progress.coerceIn(0f, 1f)
                                     }
                             ) {
-                                MatchDetailHeader(
-                                    match = match,
-                                    matchDetail = matchDetail,
-                                    isFollowing = isFollowing,
-                                    onFollowToggle = onFollowToggle,
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
-                                        .padding(horizontal = UlamaTheme.spacing.cardPadding)
-                                        .animateListEntry(index = 0, key = match.id)
-                                )
-                                Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
-                            }
-                        }
-
-                        // Estados FINALIZADO y EN VIVO: Barra de pestanas fija arriba tras colapsar la cabecera
-                        UlamaSegmentedTabs(
-                            items = availableTabs,
-                            selectedItem = selectedTab,
-                            onItemSelected = { tab ->
-                                val targetIndex = availableTabs.indexOf(tab)
-                                if (targetIndex >= 0) {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(
-                                            page = targetIndex,
-                                            animationSpec = pagerSnapSpec
-                                        )
-                                    }
+                                        .fillMaxWidth()
+                                        .onSizeChanged { size ->
+                                            val newHeight = size.height.toFloat()
+                                            val wasCollapsed = headerHeightPx > 0f && headerOffsetPx <= -headerHeightPx + 1f
+                                            headerHeightPx = newHeight
+                                            headerOffsetPx = if (wasCollapsed) {
+                                                -newHeight
+                                            } else {
+                                                headerOffsetPx.coerceIn(-newHeight, 0f)
+                                            }
+                                        }
+                                        .graphicsLayer {
+                                            val progress = if (headerHeightPx > 0f) {
+                                                1f + (headerOffsetPx / headerHeightPx)
+                                            } else {
+                                                1f
+                                            }
+                                            alpha = progress.coerceIn(0f, 1f)
+                                        }
+                                ) {
+                                    MatchDetailHeader(
+                                        match = match,
+                                        matchDetail = matchDetail,
+                                        isFollowing = isFollowing,
+                                        onFollowToggle = onFollowToggle,
+                                        modifier = Modifier
+                                            .padding(horizontal = UlamaTheme.spacing.cardPadding)
+                                            .animateListEntry(index = 0, key = match.id)
+                                    )
+                                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
                                 }
-                            },
-                            label = { stringResource(it.titleRes) },
-                            iconRes = { it.iconRes },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = UlamaTheme.spacing.cardPadding)
-                                .animateListEntry(index = 1, key = match.id)
-                        )
+                            }
 
-                        Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+                            // Estados FINALIZADO y EN VIVO: Barra de pestanas fija arriba tras colapsar la cabecera
+                            UlamaSegmentedTabs(
+                                items = availableTabs,
+                                selectedItem = selectedTab,
+                                onItemSelected = { tab ->
+                                    val targetIndex = availableTabs.indexOf(tab)
+                                    if (targetIndex >= 0) {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(
+                                                page = targetIndex,
+                                                animationSpec = pagerSnapSpec
+                                            )
+                                        }
+                                    }
+                                },
+                                label = { stringResource(it.titleRes) },
+                                iconRes = { it.iconRes },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = UlamaTheme.spacing.cardPadding)
+                                    .animateListEntry(index = 1, key = match.id)
+                            )
+
+                            Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+                        }
 
                         if (isLoadingDetail && matchDetail == null) {
                             DetailLoadingIndicatorBox(

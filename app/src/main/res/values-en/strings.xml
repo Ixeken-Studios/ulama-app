@@ -356,8 +356,6 @@
     <string name="control_center_state_off">Off</string>
     <string name="control_center_state_dark">Dark</string>
     <string name="control_center_state_light">Light</string>
-    <string name="control_center_state_active">Active</string>
-    <string name="control_center_state_league">League</string>
     <string name="control_center_remove_dialog_title">Remove “%1$s”?</string>
     <string name="control_center_remove_dialog_body">This is one of the core shortcuts. It will not be deleted permanently and can be added back from Add controls.</string>
     <string name="control_center_remove_dialog_confirm">Remove</string>

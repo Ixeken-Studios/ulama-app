@@ -125,11 +125,7 @@ internal fun resolveControlCenterTileSpec(
             ControlCenterBuiltinTile.FAVORITES -> ControlCenterTileSpec(
                 id = tileId,
                 title = stringResource(R.string.league_favorites),
-                subtitle = if (state.selectedLeague == League.FAVORITES) {
-                    stringResource(R.string.control_center_state_active)
-                } else {
-                    null
-                },
+                subtitle = null,
                 iconRes = R.drawable.ic_star,
                 league = null,
                 kind = builtin.kind,
@@ -139,11 +135,7 @@ internal fun resolveControlCenterTileSpec(
             ControlCenterBuiltinTile.MY_LEAGUES -> ControlCenterTileSpec(
                 id = tileId,
                 title = stringResource(R.string.league_my_leagues),
-                subtitle = if (state.selectedLeague == League.MY_LEAGUES) {
-                    stringResource(R.string.control_center_state_active)
-                } else {
-                    null
-                },
+                subtitle = null,
                 iconRes = R.drawable.ic_trophy,
                 league = null,
                 kind = builtin.kind,
@@ -281,10 +273,7 @@ internal fun resolveControlCenterTileSpec(
     return ControlCenterTileSpec(
         id = tileId,
         title = stringResource(league.nameRes),
-        subtitle = stringResource(
-            if (isActive) R.string.control_center_state_active
-            else R.string.control_center_state_league
-        ),
+        subtitle = null,
         iconRes = null,
         league = league,
         kind = ControlCenterTileKind.LEAGUE,
@@ -690,7 +679,7 @@ private fun ControlCenterTileCard(
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = contentColor,
-                                maxLines = 1,
+                                maxLines = if (spec.subtitle == null) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (spec.subtitle != null) {
@@ -731,7 +720,7 @@ private fun ControlCenterTileCard(
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = contentColor,
-                                    maxLines = 1,
+                                    maxLines = if (spec.subtitle == null) 2 else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (spec.subtitle != null) {

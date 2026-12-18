@@ -72,12 +72,18 @@ fun UlamaNavigationRail(
     isControlCenterMode: Boolean = false,
     isControlCenterOpen: Boolean = false,
     onToggleControlCenter: () -> Unit = {},
+    excludeTopInset: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val railWidth = if (showLabels) {
         UlamaTheme.dimensions.expandedRailWidth
     } else {
         UlamaTheme.dimensions.compactRailWidth
+    }
+    val railInsetSides = if (excludeTopInset) {
+        WindowInsetsSides.Start + WindowInsetsSides.Bottom
+    } else {
+        WindowInsetsSides.Start + WindowInsetsSides.Vertical
     }
 
     Surface(
@@ -89,10 +95,8 @@ fun UlamaNavigationRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxHeight()
-                // Respetamos barra de estado, barra de tareas y recortes laterales sin invadir el borde derecho
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
-                )
+                // Respetamos barra de estado, barra de tareas y recortes laterales sin duplicar el inset superior.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(railInsetSides))
                 .padding(
                     start = UlamaTheme.spacing.expandedRailHorizontalPadding,
                     top = UlamaTheme.spacing.screenVertical,

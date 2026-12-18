@@ -755,62 +755,67 @@ class MainActivity : ComponentActivity() {
                                     isControlCenterOpen = false
                                 }
 
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    UlamaNavigationRail(
-                                        selectedLeague = uiState.selectedLeague,
-                                        selectedFilter = activeTabFilter,
-                                        onFilterSelected = onTemporalFilterSelected,
-                                        onLeaguePickerClick = { openCompetitions(null) },
-                                        onSettingsClick = { isSettingsOpen = true },
-                                        quickLeagues = quickLeagues,
-                                        onQuickLeagueSelected = onQuickLeagueSelected,
-                                        showPagerIndicator = showLeaguePagerIndicator,
-                                        onLeaguePillDragChange = onLeaguePillDragChange,
-                                        showLabels = !windowLayout.isCompactRail,
-                                        isControlCenterMode = useRailControlCenter,
-                                        isControlCenterOpen = isControlCenterOpen,
-                                        onToggleControlCenter = { isControlCenterOpen = !isControlCenterOpen }
+                                if (useRailControlCenter) {
+                                    val railHeaderScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+                                    LaunchedEffect(uiState.selectedLeague) {
+                                        railHeaderScrollBehavior.state.heightOffset = 0f
+                                    }
+                                    val scrimAlpha by animateFloatAsState(
+                                        targetValue = if (isControlCenterOpen) 0.36f else 0f,
+                                        animationSpec = motion.effectsSpec(),
+                                        label = "RailControlCenterScrimAlpha"
                                     )
+                                    val scrimColor = MaterialTheme.colorScheme.scrim
+                                    val headerLogoSize = if (windowLayout.isCompactRail) {
+                                        UlamaTheme.dimensions.iconNormal
+                                    } else {
+                                        UlamaTheme.dimensions.leagueLogoList
+                                    }
 
-                                    if (useRailControlCenter) {
-                                        val railHeaderScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-                                        LaunchedEffect(uiState.selectedLeague) {
-                                            railHeaderScrollBehavior.state.heightOffset = 0f
-                                        }
-                                        val scrimAlpha by animateFloatAsState(
-                                            targetValue = if (isControlCenterOpen) 0.36f else 0f,
-                                            animationSpec = motion.effectsSpec(),
-                                            label = "RailControlCenterScrimAlpha"
+                                    // La cabecera abarca todo el ancho fisico para centrar el titulo respecto
+                                    // a la pantalla completa (incluyendo el riel lateral y la barra de estado).
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .nestedScroll(railHeaderScrollBehavior.nestedScrollConnection)
+                                    ) {
+                                        ControlCenterLeagueHeader(
+                                            selectedLeague = uiState.selectedLeague,
+                                            scrollBehavior = railHeaderScrollBehavior,
+                                            logoSize = headerLogoSize
                                         )
-                                        val scrimColor = MaterialTheme.colorScheme.scrim
-                                        val headerLogoSize = if (windowLayout.isCompactRail) {
-                                            UlamaTheme.dimensions.iconNormal
-                                        } else {
-                                            UlamaTheme.dimensions.leagueLogoList
-                                        }
 
-                                        Box(
+                                        Row(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .fillMaxHeight()
+                                                .fillMaxWidth()
                                         ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .nestedScroll(railHeaderScrollBehavior.nestedScrollConnection)
-                                            ) {
-                                                ControlCenterLeagueHeader(
-                                                    selectedLeague = uiState.selectedLeague,
-                                                    scrollBehavior = railHeaderScrollBehavior,
-                                                    logoSize = headerLogoSize
-                                                )
+                                            UlamaNavigationRail(
+                                                selectedLeague = uiState.selectedLeague,
+                                                selectedFilter = activeTabFilter,
+                                                onFilterSelected = onTemporalFilterSelected,
+                                                onLeaguePickerClick = { openCompetitions(null) },
+                                                onSettingsClick = { isSettingsOpen = true },
+                                                quickLeagues = quickLeagues,
+                                                onQuickLeagueSelected = onQuickLeagueSelected,
+                                                showPagerIndicator = showLeaguePagerIndicator,
+                                                onLeaguePillDragChange = onLeaguePillDragChange,
+                                                showLabels = !windowLayout.isCompactRail,
+                                                isControlCenterMode = true,
+                                                isControlCenterOpen = isControlCenterOpen,
+                                                onToggleControlCenter = { isControlCenterOpen = !isControlCenterOpen },
+                                                excludeTopInset = true
+                                            )
 
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                            ) {
                                                 Box(
                                                     contentAlignment = Alignment.TopCenter,
                                                     modifier = Modifier
-                                                        .weight(1f)
-                                                        .fillMaxWidth()
+                                                        .fillMaxSize()
                                                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                                                         .padding(
                                                             start = UlamaTheme.spacing.expandedRailContentGap,
@@ -824,68 +829,82 @@ class MainActivity : ComponentActivity() {
                                                         innerPadding.calculateBottomPadding()
                                                     )
                                                 }
-                                            }
 
-                                            if (scrimAlpha > 0f) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .drawBehind {
-                                                            drawRect(color = scrimColor.copy(alpha = scrimAlpha))
-                                                        }
-                                                        .then(
-                                                            if (isControlCenterOpen) {
-                                                                Modifier.clickable(
-                                                                    interactionSource = remember { MutableInteractionSource() },
-                                                                    indication = null,
-                                                                    onClick = { isControlCenterOpen = false }
-                                                                )
-                                                            } else {
-                                                                Modifier
+                                                if (scrimAlpha > 0f) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .drawBehind {
+                                                                drawRect(color = scrimColor.copy(alpha = scrimAlpha))
                                                             }
+                                                            .then(
+                                                                if (isControlCenterOpen) {
+                                                                    Modifier.clickable(
+                                                                        interactionSource = remember { MutableInteractionSource() },
+                                                                        indication = null,
+                                                                        onClick = { isControlCenterOpen = false }
+                                                                    )
+                                                                } else {
+                                                                    Modifier
+                                                                }
+                                                            )
+                                                    )
+                                                }
+
+                                                ControlCenterSidePanel(
+                                                    visible = isControlCenterOpen,
+                                                    selectedLeague = uiState.selectedLeague,
+                                                    onSelectFavorites = {
+                                                        leagueTransitionDirection = 0
+                                                        viewModel.selectLeague(League.FAVORITES)
+                                                    },
+                                                    onSelectMyLeagues = {
+                                                        leagueTransitionDirection = 0
+                                                        viewModel.selectLeague(League.MY_LEAGUES)
+                                                    },
+                                                    onOpenCompetitions = { openCompetitions(null) },
+                                                    onOpenSettings = { openSettings(null) },
+                                                    onDismiss = { isControlCenterOpen = false },
+                                                    tiles = appSettings.controlCenterTiles,
+                                                    runtimeState = controlCenterRuntimeState,
+                                                    onTileClick = onControlCenterTileClick,
+                                                    onTilesChanged = settingsRepository::setControlCenterTiles,
+                                                    onResetTiles = {
+                                                        settingsRepository.setControlCenterTiles(defaultControlCenterTiles())
+                                                    },
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomStart)
+                                                        .windowInsetsPadding(
+                                                            WindowInsets.safeDrawing.only(
+                                                                WindowInsetsSides.Bottom +
+                                                                    WindowInsetsSides.End
+                                                            )
+                                                        )
+                                                        .padding(
+                                                            top = UlamaTheme.spacing.screenVertical,
+                                                            start = UlamaTheme.spacing.expandedRailContentGap,
+                                                            end = horizontalMargin,
+                                                            bottom = UlamaTheme.spacing.screenVertical
                                                         )
                                                 )
                                             }
-
-                                            ControlCenterSidePanel(
-                                                visible = isControlCenterOpen,
-                                                selectedLeague = uiState.selectedLeague,
-                                                onSelectFavorites = {
-                                                    leagueTransitionDirection = 0
-                                                    viewModel.selectLeague(League.FAVORITES)
-                                                },
-                                                onSelectMyLeagues = {
-                                                    leagueTransitionDirection = 0
-                                                    viewModel.selectLeague(League.MY_LEAGUES)
-                                                },
-                                                onOpenCompetitions = { openCompetitions(null) },
-                                                onOpenSettings = { openSettings(null) },
-                                                onDismiss = { isControlCenterOpen = false },
-                                                tiles = appSettings.controlCenterTiles,
-                                                runtimeState = controlCenterRuntimeState,
-                                                onTileClick = onControlCenterTileClick,
-                                                onTilesChanged = settingsRepository::setControlCenterTiles,
-                                                onResetTiles = {
-                                                    settingsRepository.setControlCenterTiles(defaultControlCenterTiles())
-                                                },
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomStart)
-                                                    .windowInsetsPadding(
-                                                        WindowInsets.safeDrawing.only(
-                                                            WindowInsetsSides.Top +
-                                                                WindowInsetsSides.Bottom +
-                                                                WindowInsetsSides.End
-                                                        )
-                                                    )
-                                                    .padding(
-                                                        top = UlamaTheme.spacing.screenVertical,
-                                                        start = UlamaTheme.spacing.expandedRailContentGap,
-                                                        end = horizontalMargin,
-                                                        bottom = UlamaTheme.spacing.screenVertical
-                                                    )
-                                            )
                                         }
-                                    } else {
+                                    }
+                                } else {
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        UlamaNavigationRail(
+                                            selectedLeague = uiState.selectedLeague,
+                                            selectedFilter = activeTabFilter,
+                                            onFilterSelected = onTemporalFilterSelected,
+                                            onLeaguePickerClick = { openCompetitions(null) },
+                                            onSettingsClick = { isSettingsOpen = true },
+                                            quickLeagues = quickLeagues,
+                                            onQuickLeagueSelected = onQuickLeagueSelected,
+                                            showPagerIndicator = showLeaguePagerIndicator,
+                                            onLeaguePillDragChange = onLeaguePillDragChange,
+                                            showLabels = !windowLayout.isCompactRail
+                                        )
+
                                         Box(
                                             contentAlignment = Alignment.TopCenter,
                                             modifier = Modifier

@@ -356,8 +356,6 @@
     <string name="control_center_state_off">Apagado</string>
     <string name="control_center_state_dark">Oscuro</string>
     <string name="control_center_state_light">Claro</string>
-    <string name="control_center_state_active">Activa</string>
-    <string name="control_center_state_league">Liga</string>
     <string name="control_center_remove_dialog_title">¿Quitar «%1$s»?</string>
     <string name="control_center_remove_dialog_body">Es uno de los accesos principales. No se borrará para siempre y podrás volver a añadirlo desde Agregar controles.</string>
     <string name="control_center_remove_dialog_confirm">Quitar</string>
