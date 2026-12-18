@@ -1,10 +1,9 @@
 package com.ixeken.ulama.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,7 +32,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -43,12 +45,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,30 +72,34 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.ixeken.ulama.R
+import com.ixeken.ulama.core.model.ControlCenterBuiltinTile
+import com.ixeken.ulama.core.model.ControlCenterTileConfig
+import com.ixeken.ulama.core.model.ControlCenterTileSize
 import com.ixeken.ulama.core.model.League
 import com.ixeken.ulama.core.model.TemporalFilter
+import com.ixeken.ulama.core.model.defaultControlCenterTiles
+import com.ixeken.ulama.core.model.isProtectedControlCenterTile
 import com.ixeken.ulama.ui.theme.UlamaTheme
 import kotlinx.coroutines.launch
 
 /**
+ * Modos internos del panel del Centro de control compartidos entre el BottomSheet y el panel lateral.
+ */
+private enum class ControlCenterPanelMode {
+    NORMAL,
+    EDIT,
+    CATALOG
+}
+
+/**
  * Contenedor persistente de navegacion estilo centro de control sobre [BottomSheetScaffold].
- * Mantiene [TemporalFilterTabs] en la franja asomada para cambiar de fecha sin expandir el panel
- * ni bloquear el desplazamiento de la lista principal. Al expandirse ofrece los cuatro accesos
- * directos en forma de pildora con iconos limpios sin contenedor interno.
- *
- * @param selectedLeague Competicion activa para resaltar Mis equipos o Mis ligas cuando aplique.
- * @param selectedFilter Filtro temporal seleccionado en la franja asomada.
- * @param onFilterSelected Callback al elegir Pasados, Hoy o Proximos.
- * @param onSelectFavorites Abre la coleccion virtual Mis equipos y colapsa la hoja.
- * @param onSelectMyLeagues Abre la coleccion virtual Mis ligas y colapsa la hoja.
- * @param onOpenCompetitions Abre el selector completo de competiciones y colapsa la hoja.
- * @param onOpenSettings Abre la pantalla de Ajustes y colapsa la hoja.
- * @param modifier Modificador base del andamiaje.
- * @param content Contenido principal desplazable detras de la hoja; recibe el margen inferior real.
+ * Mantiene [TemporalFilterTabs] en la franja asomada y ofrece una cuadricula editable de cuatro
+ * columnas con reordenamiento, redimensionamiento por arco curvo y catalogo categorizado.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +111,12 @@ fun UlamaControlCenterSheet(
     onSelectMyLeagues: () -> Unit,
     onOpenCompetitions: () -> Unit,
     onOpenSettings: () -> Unit,
+    tiles: List<ControlCenterTileConfig> = defaultControlCenterTiles(),
+    runtimeState: ControlCenterRuntimeState = ControlCenterRuntimeState(selectedLeague = selectedLeague),
+    onTileClick: ((String) -> Unit)? = null,
+    onTilesChanged: (List<ControlCenterTileConfig>) -> Unit = {},
+    onResetTiles: () -> Unit = {},
+    horizontalContentPadding: Dp = UlamaTheme.spacing.screenHorizontalCompact,
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -117,8 +131,9 @@ fun UlamaControlCenterSheet(
     val fallbackPeekHeight = UlamaTheme.dimensions.controlCenterPeekFallbackHeight
     val peekExtraBottom = UlamaTheme.spacing.small
 
-    // Se mide la altura real del tirador mas las pestanas temporales para evitar recortes
-    // cuando el usuario incrementa el tamano de fuente del sistema.
+    var panelMode by remember { mutableStateOf(ControlCenterPanelMode.NORMAL) }
+    var pendingRemovalTileId by remember { mutableStateOf<String?>(null) }
+
     var measuredPeekHeaderHeight by remember { mutableStateOf<Dp?>(null) }
     val effectivePeekHeight = (measuredPeekHeaderHeight ?: fallbackPeekHeight) +
         peekExtraBottom +
@@ -133,23 +148,36 @@ fun UlamaControlCenterSheet(
     )
     val scrimColor = MaterialTheme.colorScheme.scrim
 
-    val collapseSheet: () -> Unit = {
-        coroutineScope.launch {
-            sheetState.partialExpand()
+    // Al colapsar manualmente la hoja se cierra el modo edicion para evitar estados huerfanos.
+    LaunchedEffect(isCurrentlyExpanded) {
+        if (!isCurrentlyExpanded && panelMode != ControlCenterPanelMode.NORMAL) {
+            panelMode = ControlCenterPanelMode.NORMAL
         }
+    }
+
+    val collapseSheet: () -> Unit = {
+        panelMode = ControlCenterPanelMode.NORMAL
+        coroutineScope.launch { sheetState.partialExpand() }
     }
     val toggleSheet: () -> Unit = {
         coroutineScope.launch {
             when (sheetState.currentValue) {
-                SheetValue.Expanded -> sheetState.partialExpand()
+                SheetValue.Expanded -> {
+                    panelMode = ControlCenterPanelMode.NORMAL
+                    sheetState.partialExpand()
+                }
                 SheetValue.PartiallyExpanded,
                 SheetValue.Hidden -> sheetState.expand()
             }
         }
     }
 
-    BackHandler(enabled = isCurrentlyExpanded) {
-        collapseSheet()
+    BackHandler(enabled = isCurrentlyExpanded || panelMode != ControlCenterPanelMode.NORMAL) {
+        when (panelMode) {
+            ControlCenterPanelMode.CATALOG -> panelMode = ControlCenterPanelMode.EDIT
+            ControlCenterPanelMode.EDIT -> panelMode = ControlCenterPanelMode.NORMAL
+            ControlCenterPanelMode.NORMAL -> collapseSheet()
+        }
     }
 
     BottomSheetScaffold(
@@ -168,9 +196,8 @@ fun UlamaControlCenterSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = UlamaTheme.spacing.screenHorizontalCompact)
+                    .padding(horizontal = horizontalContentPadding)
             ) {
-                // Cabecera siempre visible en modo asomado y medida para fijar sheetPeekHeight
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -197,27 +224,50 @@ fun UlamaControlCenterSheet(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.normal))
 
-                ControlCenterPillGrid(
-                    selectedLeague = selectedLeague,
-                    onSelectFavorites = {
-                        onSelectFavorites()
+                val effectiveTileClick: (String) -> Unit = { tileId ->
+                    if (onTileClick != null) {
+                        onTileClick(tileId)
+                    } else {
+                        when (ControlCenterBuiltinTile.fromId(tileId)) {
+                            ControlCenterBuiltinTile.FAVORITES -> onSelectFavorites()
+                            ControlCenterBuiltinTile.MY_LEAGUES -> onSelectMyLeagues()
+                            ControlCenterBuiltinTile.COMPETITIONS -> onOpenCompetitions()
+                            ControlCenterBuiltinTile.SETTINGS -> onOpenSettings()
+                            else -> Unit
+                        }
+                    }
+                    // Los interruptores permanecen abiertos para alternar varios ajustes seguidos.
+                    if (ControlCenterBuiltinTile.fromId(tileId)?.kind !=
+                        com.ixeken.ulama.core.model.ControlCenterTileKind.TOGGLE
+                    ) {
                         collapseSheet()
+                    }
+                }
+
+                ControlCenterPanelBody(
+                    panelMode = panelMode,
+                    tiles = tiles,
+                    runtimeState = runtimeState,
+                    onModeChange = { nextMode ->
+                        panelMode = nextMode
+                        if (nextMode != ControlCenterPanelMode.NORMAL && !isCurrentlyExpanded) {
+                            coroutineScope.launch { sheetState.expand() }
+                        }
                     },
-                    onSelectMyLeagues = {
-                        onSelectMyLeagues()
-                        collapseSheet()
-                    },
-                    onOpenCompetitions = {
-                        onOpenCompetitions()
-                        collapseSheet()
-                    },
-                    onOpenSettings = {
-                        onOpenSettings()
-                        collapseSheet()
+                    onTileClick = effectiveTileClick,
+                    onTilesChanged = onTilesChanged,
+                    onResetTiles = onResetTiles,
+                    onRequestRemove = { tileId ->
+                        if (isProtectedControlCenterTile(tileId)) {
+                            pendingRemovalTileId = tileId
+                        } else {
+                            onTilesChanged(tiles.filterNot { it.id == tileId })
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
+                        .verticalScroll(rememberScrollState())
                         .padding(bottom = UlamaTheme.spacing.normal)
                 )
             }
@@ -226,8 +276,6 @@ fun UlamaControlCenterSheet(
             Box(modifier = Modifier.fillMaxSize()) {
                 content(innerPadding)
 
-                // El velo se lee solo en fase de dibujado para no recomponer la lista de partidos
-                // durante la animacion de expansion o colapso.
                 if (scrimAlpha > 0f) {
                     Box(
                         modifier = Modifier
@@ -251,16 +299,20 @@ fun UlamaControlCenterSheet(
             }
         }
     )
+
+    ControlCenterConfirmRemoveDialog(
+        tileId = pendingRemovalTileId,
+        runtimeState = runtimeState,
+        onConfirm = { id ->
+            onTilesChanged(tiles.filterNot { it.id == id })
+            pendingRemovalTileId = null
+        },
+        onDismiss = { pendingRemovalTileId = null }
+    )
 }
 
 /**
- * Cabecera superior compacta y colapsable para el modo Centro de control. Muestra centrado el
- * nombre de la competicion activa con su emblema o icono pegado inmediatamente a la derecha, y
- * se oculta al desplazar hacia abajo para liberar el espacio vertical de los partidos.
- *
- * @param selectedLeague Competicion o coleccion virtual activa.
- * @param scrollBehavior Comportamiento de scroll para colapsar y reaparecer con la lista.
- * @param modifier Modificador base de Compose.
+ * Cabecera superior compacta y colapsable para el modo Centro de control.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -316,8 +368,7 @@ fun ControlCenterLeagueHeader(
 
 /**
  * Panel flotante lateral del Centro de control para Landscape, tablet y computadora.
- * Anclado junto al boton del riel izquierdo, contiene unicamente la cuadricula 2x2 reutilizada
- * sin titulos repetidos ni botones redundantes y con entradas escalonadas.
+ * Comparte [ControlCenterPanelBody], edicion y catalogo con el BottomSheet para mantener paridad.
  */
 @Composable
 fun ControlCenterSidePanel(
@@ -328,9 +379,31 @@ fun ControlCenterSidePanel(
     onOpenCompetitions: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
+    tiles: List<ControlCenterTileConfig> = defaultControlCenterTiles(),
+    runtimeState: ControlCenterRuntimeState = ControlCenterRuntimeState(selectedLeague = selectedLeague),
+    onTileClick: ((String) -> Unit)? = null,
+    onTilesChanged: (List<ControlCenterTileConfig>) -> Unit = {},
+    onResetTiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val motion = UlamaTheme.motion
+    var panelMode by remember { mutableStateOf(ControlCenterPanelMode.NORMAL) }
+    var pendingRemovalTileId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            panelMode = ControlCenterPanelMode.NORMAL
+            pendingRemovalTileId = null
+        }
+    }
+
+    BackHandler(enabled = visible && panelMode != ControlCenterPanelMode.NORMAL) {
+        panelMode = when (panelMode) {
+            ControlCenterPanelMode.CATALOG -> ControlCenterPanelMode.EDIT
+            ControlCenterPanelMode.EDIT -> ControlCenterPanelMode.NORMAL
+            ControlCenterPanelMode.NORMAL -> ControlCenterPanelMode.NORMAL
+        }
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -355,120 +428,330 @@ fun ControlCenterSidePanel(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = UlamaTheme.borders.cardBorder,
             modifier = Modifier
-                .widthIn(max = UlamaTheme.dimensions.controlCenterSidePanelWidth)
+                .widthIn(max = UlamaTheme.dimensions.controlCenterSidePanelWideWidth)
                 .fillMaxWidth()
         ) {
-            ControlCenterPillGrid(
-                selectedLeague = selectedLeague,
-                onSelectFavorites = {
-                    onSelectFavorites()
+            val effectiveTileClick: (String) -> Unit = { tileId ->
+                if (onTileClick != null) {
+                    onTileClick(tileId)
+                } else {
+                    when (ControlCenterBuiltinTile.fromId(tileId)) {
+                        ControlCenterBuiltinTile.FAVORITES -> onSelectFavorites()
+                        ControlCenterBuiltinTile.MY_LEAGUES -> onSelectMyLeagues()
+                        ControlCenterBuiltinTile.COMPETITIONS -> onOpenCompetitions()
+                        ControlCenterBuiltinTile.SETTINGS -> onOpenSettings()
+                        else -> Unit
+                    }
+                }
+                if (ControlCenterBuiltinTile.fromId(tileId)?.kind !=
+                    com.ixeken.ulama.core.model.ControlCenterTileKind.TOGGLE
+                ) {
                     onDismiss()
-                },
-                onSelectMyLeagues = {
-                    onSelectMyLeagues()
-                    onDismiss()
-                },
-                onOpenCompetitions = {
-                    onOpenCompetitions()
-                    onDismiss()
-                },
-                onOpenSettings = {
-                    onOpenSettings()
-                    onDismiss()
-                },
+                }
+            }
+
+            ControlCenterPanelBody(
+                panelMode = panelMode,
+                tiles = tiles,
+                runtimeState = runtimeState,
                 animateEntries = true,
                 entryKey = visible,
-                modifier = Modifier.padding(UlamaTheme.spacing.cardPadding)
+                onModeChange = { panelMode = it },
+                onTileClick = effectiveTileClick,
+                onTilesChanged = onTilesChanged,
+                onResetTiles = onResetTiles,
+                onRequestRemove = { tileId ->
+                    if (isProtectedControlCenterTile(tileId)) {
+                        pendingRemovalTileId = tileId
+                    } else {
+                        onTilesChanged(tiles.filterNot { it.id == tileId })
+                    }
+                },
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(UlamaTheme.spacing.cardPadding)
             )
         }
     }
+
+    ControlCenterConfirmRemoveDialog(
+        tileId = pendingRemovalTileId,
+        runtimeState = runtimeState,
+        onConfirm = { id ->
+            onTilesChanged(tiles.filterNot { it.id == id })
+            pendingRemovalTileId = null
+        },
+        onDismiss = { pendingRemovalTileId = null }
+    )
 }
 
 /**
- * Cuadricula 2x2 reutilizable de los cuatro accesos directos del Centro de control.
- * Se comparte entre [UlamaControlCenterSheet] en celular/Fold y el panel flotante lateral
- * en Landscape, tablet y computadora para mantener una sola fuente de verdad.
+ * Cuerpo compartido del Centro de control que alterna suavemente entre Normal, Edicion y Catalogo.
  */
 @Composable
-internal fun ControlCenterPillGrid(
-    selectedLeague: League,
-    onSelectFavorites: () -> Unit,
-    onSelectMyLeagues: () -> Unit,
-    onOpenCompetitions: () -> Unit,
-    onOpenSettings: () -> Unit,
+private fun ControlCenterPanelBody(
+    panelMode: ControlCenterPanelMode,
+    tiles: List<ControlCenterTileConfig>,
+    runtimeState: ControlCenterRuntimeState,
+    onModeChange: (ControlCenterPanelMode) -> Unit,
+    onTileClick: (String) -> Unit,
+    onTilesChanged: (List<ControlCenterTileConfig>) -> Unit,
+    onResetTiles: () -> Unit,
+    onRequestRemove: (String) -> Unit,
     animateEntries: Boolean = false,
     entryKey: Any = Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+    val motion = UlamaTheme.motion
+    val activeIds = remember(tiles) { tiles.mapTo(mutableSetOf()) { it.id } }
+    val totalAvailable = remember(runtimeState.myLeagueCodes) {
+        ControlCenterBuiltinTile.entries.size +
+            League.entries.count { !it.isVirtual && it.code in runtimeState.myLeagueCodes }
+    }
+    val addableCount = (totalAvailable - activeIds.size).coerceAtLeast(0)
+
+    AnimatedContent(
+        targetState = panelMode,
+        transitionSpec = {
+            (fadeIn(animationSpec = motion.effectsSpec()) togetherWith
+                fadeOut(animationSpec = motion.effectsSpec()))
+                .using(SizeTransform(clip = false) { _, _ -> motion.spatialSpec() })
+        },
+        label = "ControlCenterPanelMode",
         modifier = modifier
+    ) { mode ->
+        when (mode) {
+            ControlCenterPanelMode.NORMAL -> {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.medium),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ControlCenterEditableGrid(
+                        tiles = tiles,
+                        runtimeState = runtimeState,
+                        onTileClick = onTileClick,
+                        animateEntries = animateEntries,
+                        entryKey = entryKey,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ControlCenterEditFooterButton(
+                            onClick = { onModeChange(ControlCenterPanelMode.EDIT) }
+                        )
+                    }
+                }
+            }
+
+            ControlCenterPanelMode.EDIT -> {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.medium),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.control_center_edit_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    ControlCenterEditableGrid(
+                        tiles = tiles,
+                        runtimeState = runtimeState,
+                        onTileClick = {},
+                        isEditing = true,
+                        onReorderTile = { fromIndex, toIndex ->
+                            val mutable = tiles.toMutableList()
+                            if (fromIndex in mutable.indices && toIndex in mutable.indices) {
+                                val moved = mutable.removeAt(fromIndex)
+                                mutable.add(toIndex, moved)
+                                onTilesChanged(mutable)
+                            }
+                        },
+                        onResizeTile = { tileId, newSize ->
+                            onTilesChanged(
+                                tiles.map { tile ->
+                                    if (tile.id == tileId) tile.copy(size = newSize) else tile
+                                }
+                            )
+                        },
+                        onRemoveTileClick = onRequestRemove,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Unica fila inferior compacta para ahorrar altura vertical: Reset izquierda, Add y Done derecha.
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ControlCenterPillAction(
+                            label = stringResource(R.string.control_center_reset),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            onClick = onResetTiles
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val addLabel = if (addableCount > 0) {
+                                "${stringResource(R.string.control_center_add_short)} ($addableCount)"
+                            } else {
+                                stringResource(R.string.control_center_add_short)
+                            }
+                            ControlCenterPillAction(
+                                label = addLabel,
+                                iconRes = R.drawable.ic_add,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                onClick = { onModeChange(ControlCenterPanelMode.CATALOG) }
+                            )
+                            ControlCenterPillAction(
+                                label = stringResource(R.string.control_center_done),
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                onClick = { onModeChange(ControlCenterPanelMode.NORMAL) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            ControlCenterPanelMode.CATALOG -> {
+                ControlCenterCatalogView(
+                    activeTileIds = activeIds,
+                    runtimeState = runtimeState,
+                    onAddTile = { tileId, defaultSize ->
+                        if (tileId !in activeIds) {
+                            onTilesChanged(tiles + ControlCenterTileConfig(tileId, defaultSize))
+                        }
+                    },
+                    onBackClick = { onModeChange(ControlCenterPanelMode.EDIT) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Dialogo de confirmacion Material 3 para proteger los cuatro accesos estandar ante retiros accidentales.
+ */
+@Composable
+private fun ControlCenterConfirmRemoveDialog(
+    tileId: String?,
+    runtimeState: ControlCenterRuntimeState,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    if (tileId == null) return
+    val spec = resolveControlCenterTileSpec(tileId = tileId, state = runtimeState) ?: return
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.control_center_remove_dialog_title, spec.title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.control_center_remove_dialog_body),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.control_center_remove_dialog_cancel))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(tileId) }) {
+                Text(
+                    text = stringResource(R.string.control_center_remove_dialog_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun ControlCenterPillAction(
+    label: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    iconRes: Int? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .defaultMinSize(minHeight = UlamaTheme.dimensions.minTouchTarget)
+            .bounceClick(interactionSource = interactionSource, motion = UlamaTheme.motion)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
-            modifier = Modifier.fillMaxWidth()
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.extraSmall),
+            modifier = Modifier.padding(horizontal = UlamaTheme.spacing.medium)
         ) {
-            ControlCenterPillButton(
-                label = stringResource(R.string.league_favorites),
-                iconRes = R.drawable.ic_star,
-                isActive = selectedLeague == League.FAVORITES,
-                onClick = onSelectFavorites,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (animateEntries) Modifier.animateListEntry(index = 0, key = "${entryKey}_fav")
-                        else Modifier
-                    )
-            )
-            ControlCenterPillButton(
-                label = stringResource(R.string.league_my_leagues),
-                iconRes = R.drawable.ic_trophy,
-                isActive = selectedLeague == League.MY_LEAGUES,
-                onClick = onSelectMyLeagues,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (animateEntries) Modifier.animateListEntry(index = 1, key = "${entryKey}_my_leagues")
-                        else Modifier
-                    )
-            )
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            ControlCenterPillButton(
-                label = stringResource(R.string.competitions_title),
-                iconRes = R.drawable.ic_public,
-                isActive = false,
-                onClick = onOpenCompetitions,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (animateEntries) Modifier.animateListEntry(index = 2, key = "${entryKey}_competitions")
-                        else Modifier
-                    )
-            )
-            ControlCenterPillButton(
-                label = stringResource(R.string.settings_title),
-                iconRes = R.drawable.ic_settings,
-                isActive = false,
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (animateEntries) Modifier.animateListEntry(index = 3, key = "${entryKey}_settings")
-                        else Modifier
-                    )
+            if (iconRes != null) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
 /**
- * Tirador tactil accesible que permite alternar la altura del panel mediante toque o TalkBack
- * sin exigir gestos de arrastre continuos.
+ * Boton limpio de edicion al pie del Centro de control sin divisores ni etiquetas de version.
+ */
+@Composable
+private fun ControlCenterEditFooterButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ControlCenterPillAction(
+        label = stringResource(R.string.control_center_edit),
+        iconRes = R.drawable.ic_edit,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+/**
+ * Tirador tactil accesible que permite alternar la altura del panel mediante toque o TalkBack.
  */
 @Composable
 private fun ControlCenterDragHandle(
@@ -503,80 +786,6 @@ private fun ControlCenterDragHandle(
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
         )
-    }
-}
-
-/**
- * Boton en formato pildora del centro de control. El icono se renderiza sin contenedor interno
- * para mantener fidelidad visual con los controles compactos de Pixel y reducir capas graficas.
- */
-@Composable
-private fun ControlCenterPillButton(
-    label: String,
-    @DrawableRes iconRes: Int,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val motion = UlamaTheme.motion
-    val targetContainer = if (isActive) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val targetContent = if (isActive) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val containerColor by animateColorAsState(
-        targetValue = targetContainer,
-        animationSpec = motion.effectsSpec(),
-        label = "ControlCenterTileContainer"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = targetContent,
-        animationSpec = motion.effectsSpec(),
-        label = "ControlCenterTileContent"
-    )
-
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-        modifier = modifier
-            .defaultMinSize(minHeight = UlamaTheme.dimensions.controlCenterTileHeight)
-            .bounceClick(interactionSource = interactionSource, motion = motion)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = UlamaTheme.spacing.normal)
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
 

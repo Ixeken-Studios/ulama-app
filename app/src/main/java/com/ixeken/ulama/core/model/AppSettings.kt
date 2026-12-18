@@ -74,6 +74,7 @@ data class AppSettings(
     val autoFollowFavorites: Boolean = false,
     val dataSaverMode: Boolean = false,
     val controlCenterEnabled: Boolean = false,
+    val controlCenterTiles: List<ControlCenterTileConfig> = defaultControlCenterTiles(),
     val checkUpdatesOnStart: Boolean = false,
     val lastKnownVersion: String = "",
     val hasCompletedOnboarding: Boolean = false

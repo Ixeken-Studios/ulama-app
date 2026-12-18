@@ -2,8 +2,13 @@ package com.ixeken.ulama.data.repository
 
 import android.content.SharedPreferences
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ControlCenterTileConfig
+import com.ixeken.ulama.core.model.ControlCenterTileSize
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.ThemeMode
+import com.ixeken.ulama.core.model.defaultControlCenterTiles
+import com.ixeken.ulama.core.model.encodeControlCenterTiles
+import com.ixeken.ulama.core.model.leagueTileId
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -33,6 +38,7 @@ class AppSettingsRepositoryTest {
         assertEquals(false, initial.autoFollowFavorites)
         assertEquals(false, initial.dataSaverMode)
         assertEquals(false, initial.controlCenterEnabled)
+        assertEquals(defaultControlCenterTiles(), initial.controlCenterTiles)
         assertEquals(false, initial.checkUpdatesOnStart)
         assertEquals("", initial.lastKnownVersion)
     }
@@ -114,6 +120,20 @@ class AppSettingsRepositoryTest {
         repository.setControlCenterEnabled(false)
         assertEquals(false, repository.settings.value.controlCenterEnabled)
         assertEquals(false, fakePrefs.getBoolean("settings_control_center_enabled", true))
+    }
+
+    @Test
+    fun setControlCenterTiles_updatesStateAndPersists() {
+        val custom = listOf(
+            ControlCenterTileConfig(leagueTileId("mex.1"), ControlCenterTileSize.ONE_BY_FOUR),
+            ControlCenterTileConfig("dark_mode", ControlCenterTileSize.ONE_BY_ONE),
+            ControlCenterTileConfig("data_saver", ControlCenterTileSize.ONE_BY_ONE)
+        )
+
+        repository.setControlCenterTiles(custom)
+
+        assertEquals(custom, repository.settings.value.controlCenterTiles)
+        assertEquals(encodeControlCenterTiles(custom), fakePrefs.getString("settings_control_center_tiles", null))
     }
 
     @Test

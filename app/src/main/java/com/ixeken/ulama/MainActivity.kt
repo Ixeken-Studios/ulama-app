@@ -82,6 +82,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ControlCenterBuiltinTile
+import com.ixeken.ulama.core.model.defaultControlCenterTiles
+import com.ixeken.ulama.core.model.extractControlCenterLeagueCode
 import com.ixeken.ulama.core.util.LocaleHelper
 import com.ixeken.ulama.core.model.League
 import com.ixeken.ulama.core.model.MatchState
@@ -97,6 +100,7 @@ import com.ixeken.ulama.ui.adaptive.UlamaLayoutMode
 import com.ixeken.ulama.ui.adaptive.rememberUlamaWindowLayout
 import com.ixeken.ulama.ui.competitions.CompetitionsScreen
 import com.ixeken.ulama.ui.components.ControlCenterLeagueHeader
+import com.ixeken.ulama.ui.components.ControlCenterRuntimeState
 import com.ixeken.ulama.ui.components.ControlCenterSidePanel
 import com.ixeken.ulama.ui.components.PullToRefreshWithLoadingIndicator
 import com.ixeken.ulama.ui.components.TemporalFilterTabs
@@ -110,6 +114,7 @@ import com.ixeken.ulama.ui.matches.MatchesExpandedMultiPaneContent
 import com.ixeken.ulama.ui.matches.MatchesFoldDualPaneContent
 import com.ixeken.ulama.ui.matches.MatchesViewModel
 import com.ixeken.ulama.ui.matches.resolveQuickSwitchLeagues
+import com.ixeken.ulama.ui.settings.SettingsDetailDestination
 import com.ixeken.ulama.ui.settings.SettingsScreen
 import com.ixeken.ulama.ui.theme.UlamaTheme
 import com.ixeken.ulama.data.update.GithubUpdateChecker
@@ -148,6 +153,9 @@ class MainActivity : ComponentActivity() {
             var isCompetitionsOpen by rememberSaveable { mutableStateOf(false) }
             var competitionsInitialTeamsCode by rememberSaveable { mutableStateOf<String?>(null) }
             var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
+            var settingsInitialDestination by rememberSaveable {
+                mutableStateOf<SettingsDetailDestination?>(null)
+            }
             var isWhatsNewSheetOpen by remember { mutableStateOf(false) }
             var isOnboardingSheetOpen by remember { mutableStateOf(false) }
             var updateAvailableData by remember { mutableStateOf<UpdateCheckResult.NewVersionAvailable?>(null) }
@@ -156,9 +164,14 @@ class MainActivity : ComponentActivity() {
                 competitionsInitialTeamsCode = initialLeague?.code
                 isCompetitionsOpen = true
             }
+            val openSettings: (SettingsDetailDestination?) -> Unit = { destination ->
+                settingsInitialDestination = destination
+                isSettingsOpen = true
+            }
 
             BackHandler(enabled = isSettingsOpen) {
                 isSettingsOpen = false
+                settingsInitialDestination = null
             }
 
             val darkTheme = when (appSettings.themeMode) {
@@ -354,6 +367,7 @@ class MainActivity : ComponentActivity() {
                         appSettings = appSettings,
                         currentLanguage = LocaleHelper.getCurrentLanguage(context),
                         windowLayout = windowLayout,
+                        initialDestination = settingsInitialDestination,
                         onThemeModeChanged = settingsRepository::setThemeMode,
                         onColorPaletteChanged = settingsRepository::setColorPalette,
                         onMotionStyleChanged = settingsRepository::setMotionStyle,
@@ -370,7 +384,10 @@ class MainActivity : ComponentActivity() {
                         onControlCenterEnabledChanged = settingsRepository::setControlCenterEnabled,
                         onCheckUpdatesOnStartChanged = settingsRepository::setCheckUpdatesOnStart,
                         onShowWalkthrough = { isOnboardingSheetOpen = true },
-                        onBackClick = { isSettingsOpen = false }
+                        onBackClick = {
+                            isSettingsOpen = false
+                            settingsInitialDestination = null
+                        }
                     )
                 } else if (isCompetitionsOpen) {
                     CompetitionsScreen(
@@ -465,6 +482,72 @@ class MainActivity : ComponentActivity() {
                     val useControlCenter = appSettings.controlCenterEnabled
                     val useControlCenterSheet = useControlCenter &&
                         (layoutMode == UlamaLayoutMode.COMPACT || layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE)
+
+                    val controlCenterRuntimeState = remember(
+                        uiState.selectedLeague,
+                        uiState.myLeagueCodes,
+                        darkTheme,
+                        isExpressive,
+                        appSettings.dataSaverMode,
+                        appSettings.autoFollowFavorites
+                    ) {
+                        ControlCenterRuntimeState(
+                            selectedLeague = uiState.selectedLeague,
+                            myLeagueCodes = uiState.myLeagueCodes,
+                            isDarkActive = darkTheme,
+                            isExpressiveMotion = isExpressive,
+                            isDataSaverEnabled = appSettings.dataSaverMode,
+                            isAutoFollowEnabled = appSettings.autoFollowFavorites
+                        )
+                    }
+
+                    val onControlCenterTileClick: (String) -> Unit = { tileId ->
+                        val builtin = ControlCenterBuiltinTile.fromId(tileId)
+                        if (builtin != null) {
+                            when (builtin) {
+                                ControlCenterBuiltinTile.FAVORITES -> {
+                                    leagueTransitionDirection = 0
+                                    viewModel.selectLeague(League.FAVORITES)
+                                }
+                                ControlCenterBuiltinTile.MY_LEAGUES -> {
+                                    leagueTransitionDirection = 0
+                                    viewModel.selectLeague(League.MY_LEAGUES)
+                                }
+                                ControlCenterBuiltinTile.COMPETITIONS -> openCompetitions(null)
+                                ControlCenterBuiltinTile.SETTINGS -> openSettings(null)
+                                ControlCenterBuiltinTile.APPEARANCE -> openSettings(SettingsDetailDestination.APPEARANCE)
+                                ControlCenterBuiltinTile.LANGUAGE -> openSettings(SettingsDetailDestination.LANGUAGE)
+                                ControlCenterBuiltinTile.NOTIFICATIONS -> openSettings(SettingsDetailDestination.NOTIFICATIONS)
+                                ControlCenterBuiltinTile.PERMISSIONS -> openSettings(SettingsDetailDestination.PERMISSIONS)
+                                ControlCenterBuiltinTile.ABOUT -> openSettings(SettingsDetailDestination.ABOUT)
+                                ControlCenterBuiltinTile.DARK_MODE -> {
+                                    settingsRepository.setThemeMode(
+                                        if (darkTheme) ThemeMode.LIGHT else ThemeMode.DARK
+                                    )
+                                }
+                                ControlCenterBuiltinTile.MOTION_EXPRESSIVE -> {
+                                    settingsRepository.setMotionStyle(
+                                        if (isExpressive) MotionStyle.STANDARD else MotionStyle.EXPRESSIVE
+                                    )
+                                }
+                                ControlCenterBuiltinTile.DATA_SAVER -> {
+                                    settingsRepository.setDataSaverMode(!appSettings.dataSaverMode)
+                                }
+                                ControlCenterBuiltinTile.AUTO_FOLLOW -> {
+                                    settingsRepository.setAutoFollowFavorites(!appSettings.autoFollowFavorites)
+                                }
+                            }
+                        } else {
+                            val leagueCode = extractControlCenterLeagueCode(tileId)
+                            val targetLeague = leagueCode?.let { code ->
+                                League.entries.firstOrNull { it.code == code && !it.isVirtual }
+                            }
+                            if (targetLeague != null) {
+                                leagueTransitionDirection = 0
+                                viewModel.selectLeague(targetLeague)
+                            }
+                        }
+                    }
 
                     val leagueContent: @Composable (Modifier, Dp) -> Unit = { contentModifier, bottomContentPadding ->
                         AnimatedContent(
@@ -584,7 +667,19 @@ class MainActivity : ComponentActivity() {
                                 viewModel.selectLeague(League.MY_LEAGUES)
                             },
                             onOpenCompetitions = { openCompetitions(null) },
-                            onOpenSettings = { isSettingsOpen = true },
+                            onOpenSettings = { openSettings(null) },
+                            tiles = appSettings.controlCenterTiles,
+                            runtimeState = controlCenterRuntimeState,
+                            onTileClick = onControlCenterTileClick,
+                            onTilesChanged = settingsRepository::setControlCenterTiles,
+                            onResetTiles = {
+                                settingsRepository.setControlCenterTiles(defaultControlCenterTiles())
+                            },
+                            horizontalContentPadding = if (isFoldSheet) {
+                                UlamaTheme.spacing.screenHorizontalExpanded
+                            } else {
+                                UlamaTheme.spacing.screenHorizontalCompact
+                            },
                             modifier = Modifier.fillMaxSize()
                         ) { sheetPadding ->
                             Column(
@@ -764,13 +859,28 @@ class MainActivity : ComponentActivity() {
                                                     viewModel.selectLeague(League.MY_LEAGUES)
                                                 },
                                                 onOpenCompetitions = { openCompetitions(null) },
-                                                onOpenSettings = { isSettingsOpen = true },
+                                                onOpenSettings = { openSettings(null) },
                                                 onDismiss = { isControlCenterOpen = false },
+                                                tiles = appSettings.controlCenterTiles,
+                                                runtimeState = controlCenterRuntimeState,
+                                                onTileClick = onControlCenterTileClick,
+                                                onTilesChanged = settingsRepository::setControlCenterTiles,
+                                                onResetTiles = {
+                                                    settingsRepository.setControlCenterTiles(defaultControlCenterTiles())
+                                                },
                                                 modifier = Modifier
                                                     .align(Alignment.BottomStart)
-                                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                                    .windowInsetsPadding(
+                                                        WindowInsets.safeDrawing.only(
+                                                            WindowInsetsSides.Top +
+                                                                WindowInsetsSides.Bottom +
+                                                                WindowInsetsSides.End
+                                                        )
+                                                    )
                                                     .padding(
+                                                        top = UlamaTheme.spacing.screenVertical,
                                                         start = UlamaTheme.spacing.expandedRailContentGap,
+                                                        end = horizontalMargin,
                                                         bottom = UlamaTheme.spacing.screenVertical
                                                     )
                                             )

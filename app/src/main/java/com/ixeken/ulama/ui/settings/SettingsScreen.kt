@@ -80,6 +80,7 @@ import androidx.compose.material3.ripple
 import com.ixeken.ulama.ui.components.ExpressiveConnectedButtonGroup
 import com.ixeken.ulama.ui.components.changelogFeatureEntries
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,7 +134,7 @@ import com.ixeken.ulama.ui.theme.VanillaWhite
 /**
  * Subpantallas de detalle accesibles desde la raiz de ajustes y el panel derecho en Two-Pane.
  */
-private enum class SettingsDetailDestination {
+enum class SettingsDetailDestination {
     APPEARANCE,
     LANGUAGE,
     NOTIFICATIONS,
@@ -165,6 +166,7 @@ fun SettingsScreen(
     appSettings: AppSettings,
     currentLanguage: AppLanguage = AppLanguage.SYSTEM,
     windowLayout: UlamaWindowLayout = UlamaWindowLayout.Compact,
+    initialDestination: SettingsDetailDestination? = null,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
     onMotionStyleChanged: (MotionStyle) -> Unit,
@@ -195,6 +197,11 @@ fun SettingsScreen(
     val navigator = rememberListDetailPaneScaffoldNavigator<SettingsDetailDestination>(
         scaffoldDirective = scaffoldDirective
     )
+    LaunchedEffect(initialDestination) {
+        if (initialDestination != null) {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, initialDestination)
+        }
+    }
     val isTwoPane = navigator.scaffoldDirective.maxHorizontalPartitions > 1
     val isFold = windowLayout.mode == UlamaLayoutMode.FOLD_DUAL_PANE
     val activeDetail = navigator.currentDestination?.contentKey ?: SettingsDetailDestination.APPEARANCE

@@ -5,8 +5,11 @@ import android.content.SharedPreferences
 import com.ixeken.ulama.core.model.AppLanguage
 import com.ixeken.ulama.core.model.AppSettings
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ControlCenterTileConfig
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.ThemeMode
+import com.ixeken.ulama.core.model.decodeControlCenterTiles
+import com.ixeken.ulama.core.model.encodeControlCenterTiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +26,7 @@ interface AppSettingsRepository {
     fun setAutoFollowFavorites(enabled: Boolean)
     fun setDataSaverMode(enabled: Boolean)
     fun setControlCenterEnabled(enabled: Boolean)
+    fun setControlCenterTiles(tiles: List<ControlCenterTileConfig>)
     fun setAppLanguage(language: AppLanguage)
     fun setCheckUpdatesOnStart(enabled: Boolean)
     fun setLastKnownVersion(version: String)
@@ -54,6 +58,7 @@ class AppSettingsRepositoryImpl(
         val autoFollowFavorites = prefs.getBoolean(KEY_AUTO_FOLLOW_FAVORITES, false)
         val dataSaverMode = prefs.getBoolean(KEY_DATA_SAVER_MODE, false)
         val controlCenterEnabled = prefs.getBoolean(KEY_CONTROL_CENTER_ENABLED, false)
+        val controlCenterTiles = decodeControlCenterTiles(prefs.getString(KEY_CONTROL_CENTER_TILES, null))
         val lastKnownVersion = prefs.getString(KEY_LAST_KNOWN_VERSION, "") ?: ""
         val hasCompletedOnboarding = prefs.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
         val languageStr = prefs.getString(KEY_APP_LANGUAGE, AppLanguage.SYSTEM.name)
@@ -91,6 +96,7 @@ class AppSettingsRepositoryImpl(
             autoFollowFavorites = autoFollowFavorites,
             dataSaverMode = dataSaverMode,
             controlCenterEnabled = controlCenterEnabled,
+            controlCenterTiles = controlCenterTiles,
             checkUpdatesOnStart = checkUpdatesOnStart,
             lastKnownVersion = lastKnownVersion,
             hasCompletedOnboarding = hasCompletedOnboarding
@@ -133,6 +139,11 @@ class AppSettingsRepositoryImpl(
         _settings.value = _settings.value.copy(controlCenterEnabled = enabled)
     }
 
+    override fun setControlCenterTiles(tiles: List<ControlCenterTileConfig>) {
+        prefs.edit().putString(KEY_CONTROL_CENTER_TILES, encodeControlCenterTiles(tiles)).apply()
+        _settings.value = _settings.value.copy(controlCenterTiles = tiles)
+    }
+
     override fun setAppLanguage(language: AppLanguage) {
         prefs.edit().putString(KEY_APP_LANGUAGE, language.name).apply()
         _settings.value = _settings.value.copy(appLanguage = language)
@@ -163,6 +174,7 @@ class AppSettingsRepositoryImpl(
         private const val KEY_AUTO_FOLLOW_FAVORITES = "settings_auto_follow_favorites"
         private const val KEY_DATA_SAVER_MODE = "settings_data_saver_mode"
         private const val KEY_CONTROL_CENTER_ENABLED = "settings_control_center_enabled"
+        private const val KEY_CONTROL_CENTER_TILES = "settings_control_center_tiles"
         private const val KEY_CHECK_UPDATES_ON_START = "settings_check_updates_on_start"
         private const val KEY_LAST_KNOWN_VERSION = "settings_last_known_version"
         private const val KEY_HAS_COMPLETED_ONBOARDING = "settings_has_completed_onboarding"
