@@ -160,7 +160,7 @@ fun WhatsNewBottomSheet(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.large))
 
-                // Lista segmentada conectada con las novedades de la version 2.4.0
+                // Lista segmentada conectada con las novedades de la version 2.5.0
                 Column(
                     verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.connectedCardSpacing),
                     modifier = Modifier.fillMaxWidth()

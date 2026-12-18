@@ -50,6 +50,10 @@ val DimCompactRailWidth: Dp = 64.dp
 val DimExpandedThreePaneMinWidth: Dp = 840.dp
 val DimMaxExpandedContentWidth: Dp = 1800.dp
 val DimSettingsListPaneWidth: Dp = 340.dp
+val DimControlCenterTileHeight: Dp = 60.dp
+val DimControlCenterDragHandleWidth: Dp = 32.dp
+val DimControlCenterDragHandleHeight: Dp = 4.dp
+val DimControlCenterPeekFallbackHeight: Dp = 116.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -96,7 +100,11 @@ data class UlamaDimensions(
     val compactRailWidth: Dp = DimCompactRailWidth,
     val expandedThreePaneMinWidth: Dp = DimExpandedThreePaneMinWidth,
     val maxExpandedContentWidth: Dp = DimMaxExpandedContentWidth,
-    val settingsListPaneWidth: Dp = DimSettingsListPaneWidth
+    val settingsListPaneWidth: Dp = DimSettingsListPaneWidth,
+    val controlCenterTileHeight: Dp = DimControlCenterTileHeight,
+    val controlCenterDragHandleWidth: Dp = DimControlCenterDragHandleWidth,
+    val controlCenterDragHandleHeight: Dp = DimControlCenterDragHandleHeight,
+    val controlCenterPeekFallbackHeight: Dp = DimControlCenterPeekFallbackHeight
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }

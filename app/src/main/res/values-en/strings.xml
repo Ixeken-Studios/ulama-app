@@ -294,7 +294,7 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_section_privacy_desc">Zero telemetry and on-device network use</string>
     <string name="settings_section_about">About app</string>
-    <string name="settings_section_about_desc">Version 2.4.0 · GPL-3.0 License</string>
+    <string name="settings_section_about_desc">Version 2.5.0 · GPL-3.0 License</string>
     <string name="settings_data_saver_title">Data saver mode</string>
     <string name="settings_data_saver_on_desc">Active · Shows only cached crests without downloading new images</string>
     <string name="settings_data_saver_off_desc">Skip downloading uncached crests on mobile networks</string>
@@ -330,6 +330,9 @@
     <string name="settings_motion_expressive_desc">Reactive spring physics with organic bounce</string>
     <string name="settings_motion_standard">Standard</string>
     <string name="settings_motion_standard_desc">Controlled animation curves without bounce</string>
+    <string name="settings_section_navigation">Navigation</string>
+    <string name="settings_control_center_title">Control center</string>
+    <string name="settings_control_center_desc">Group leagues, time filters, and settings inside a sliding bottom panel</string>
 
     <!-- Settings - Language: App language settings with system tracking or manual override -->
     <string name="settings_language_title">Application language</string>
@@ -385,7 +388,7 @@
     <string name="settings_about_privacy_espn_desc">Requests travel directly from your phone to public ESPN APIs. Only standard HTTP technical data required for connection is sent, without linking any personal identity or location.</string>
 
     <!-- Settings - About App & Legal: Versioning, brand backstory, credits, and GPL-3.0 license -->
-    <string name="settings_about_version_label">v2.4.0</string>
+    <string name="settings_about_version_label">v2.5.0</string>
     <string name="settings_about_brand_description">The name evokes ulama, the ancient Mesoamerican ballgame</string>
     <string name="settings_about_creator_label">Created by</string>
     <string name="settings_about_creator_name">ixeken studios</string>
@@ -412,7 +415,7 @@
     <string name="settings_about_check_on_start_desc">Automatically check for updates when launching the app</string>
     <string name="settings_about_changelog_title">Changelog</string>
     <string name="settings_about_changelog_sheet_title">What\'s new</string>
-    <string name="settings_about_changelog_sheet_subtitle">Version 2.4.0 · Features and improvements</string>
+    <string name="settings_about_changelog_sheet_subtitle">Version 2.5.0 · Features and improvements</string>
     <string name="settings_about_changelog_adaptive_title">Landscape, Fold, tablet, and desktop</string>
     <string name="settings_about_changelog_adaptive_desc">New adaptive layouts with a compact icon rail in phone landscape, bottom bar and dual-pane view on Fold, left rail with up to 3 columns on tablets and desktop, plus two-pane Settings on Fold and larger screens.</string>
     <string name="settings_about_changelog_cups_title">Three new cup tournaments</string>
@@ -446,7 +449,7 @@
     <string name="sheet_update_available_notes_label">Release notes</string>
     <string name="sheet_update_available_download">Download update</string>
     <string name="sheet_update_available_later">Later</string>
-    <string name="sheet_whats_new_title">What\'s new in Ulama 2.4.0</string>
+    <string name="sheet_whats_new_title">What\'s new in Ulama 2.5.0</string>
     <string name="sheet_whats_new_subtitle">Three new European cups and UI improvements</string>
     <string name="sheet_whats_new_action_explore">Start exploring</string>
 
@@ -483,6 +486,8 @@
     <string name="cd_settings_notifications">Notifications icon</string>
     <string name="cd_settings_notifications_lead">Kickoff reminder icon</string>
     <string name="cd_settings_animation">Animations icon</string>
+    <string name="cd_settings_control_center">Control center icon</string>
+    <string name="cd_control_center_drag_handle">Expand or collapse control center</string>
     <string name="cd_settings_permissions">View app permissions</string>
     <string name="cd_settings_privacy">Open privacy and network info</string>
     <string name="cd_settings_info">Information icon</string>

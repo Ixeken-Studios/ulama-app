@@ -32,6 +32,7 @@ class AppSettingsRepositoryTest {
         assertEquals(5, initial.notificationLeadMinutes)
         assertEquals(false, initial.autoFollowFavorites)
         assertEquals(false, initial.dataSaverMode)
+        assertEquals(false, initial.controlCenterEnabled)
         assertEquals(false, initial.checkUpdatesOnStart)
         assertEquals("", initial.lastKnownVersion)
     }
@@ -105,6 +106,17 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun setControlCenterEnabled_updatesStateAndPersists() {
+        repository.setControlCenterEnabled(true)
+        assertEquals(true, repository.settings.value.controlCenterEnabled)
+        assertEquals(true, fakePrefs.getBoolean("settings_control_center_enabled", false))
+
+        repository.setControlCenterEnabled(false)
+        assertEquals(false, repository.settings.value.controlCenterEnabled)
+        assertEquals(false, fakePrefs.getBoolean("settings_control_center_enabled", true))
+    }
+
+    @Test
     fun setCheckUpdatesOnStart_updatesStateAndPersists() {
         repository.setCheckUpdatesOnStart(true)
         assertEquals(true, repository.settings.value.checkUpdatesOnStart)
@@ -130,6 +142,7 @@ class AppSettingsRepositoryTest {
         fakePrefs.putInt("settings_notification_lead_minutes", 10)
         fakePrefs.putBoolean("settings_auto_follow_favorites", true)
         fakePrefs.putBoolean("settings_data_saver_mode", true)
+        fakePrefs.putBoolean("settings_control_center_enabled", true)
         fakePrefs.putBoolean("settings_check_updates_on_start", true)
         fakePrefs.putString("settings_last_known_version", "1.0")
 
@@ -141,6 +154,7 @@ class AppSettingsRepositoryTest {
         assertEquals(10, loaded.notificationLeadMinutes)
         assertEquals(true, loaded.autoFollowFavorites)
         assertEquals(true, loaded.dataSaverMode)
+        assertEquals(true, loaded.controlCenterEnabled)
         assertEquals(true, loaded.checkUpdatesOnStart)
         assertEquals("1.0", loaded.lastKnownVersion)
     }

@@ -563,7 +563,7 @@ fun UlamaLeagueSelectorPill(
 }
 
 @Composable
-private fun LeaguePillIcon(
+internal fun LeaguePillIcon(
     league: League,
     isDark: Boolean
 ) {

@@ -22,6 +22,7 @@ interface AppSettingsRepository {
     fun setNotificationLeadMinutes(minutes: Int)
     fun setAutoFollowFavorites(enabled: Boolean)
     fun setDataSaverMode(enabled: Boolean)
+    fun setControlCenterEnabled(enabled: Boolean)
     fun setAppLanguage(language: AppLanguage)
     fun setCheckUpdatesOnStart(enabled: Boolean)
     fun setLastKnownVersion(version: String)
@@ -52,6 +53,7 @@ class AppSettingsRepositoryImpl(
         val checkUpdatesOnStart = prefs.getBoolean(KEY_CHECK_UPDATES_ON_START, false)
         val autoFollowFavorites = prefs.getBoolean(KEY_AUTO_FOLLOW_FAVORITES, false)
         val dataSaverMode = prefs.getBoolean(KEY_DATA_SAVER_MODE, false)
+        val controlCenterEnabled = prefs.getBoolean(KEY_CONTROL_CENTER_ENABLED, false)
         val lastKnownVersion = prefs.getString(KEY_LAST_KNOWN_VERSION, "") ?: ""
         val hasCompletedOnboarding = prefs.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
         val languageStr = prefs.getString(KEY_APP_LANGUAGE, AppLanguage.SYSTEM.name)
@@ -88,6 +90,7 @@ class AppSettingsRepositoryImpl(
             notificationLeadMinutes = leadMinutes,
             autoFollowFavorites = autoFollowFavorites,
             dataSaverMode = dataSaverMode,
+            controlCenterEnabled = controlCenterEnabled,
             checkUpdatesOnStart = checkUpdatesOnStart,
             lastKnownVersion = lastKnownVersion,
             hasCompletedOnboarding = hasCompletedOnboarding
@@ -125,6 +128,11 @@ class AppSettingsRepositoryImpl(
         _settings.value = _settings.value.copy(dataSaverMode = enabled)
     }
 
+    override fun setControlCenterEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CONTROL_CENTER_ENABLED, enabled).apply()
+        _settings.value = _settings.value.copy(controlCenterEnabled = enabled)
+    }
+
     override fun setAppLanguage(language: AppLanguage) {
         prefs.edit().putString(KEY_APP_LANGUAGE, language.name).apply()
         _settings.value = _settings.value.copy(appLanguage = language)
@@ -154,6 +162,7 @@ class AppSettingsRepositoryImpl(
         private const val KEY_NOTIFICATION_LEAD_MINUTES = "settings_notification_lead_minutes"
         private const val KEY_AUTO_FOLLOW_FAVORITES = "settings_auto_follow_favorites"
         private const val KEY_DATA_SAVER_MODE = "settings_data_saver_mode"
+        private const val KEY_CONTROL_CENTER_ENABLED = "settings_control_center_enabled"
         private const val KEY_CHECK_UPDATES_ON_START = "settings_check_updates_on_start"
         private const val KEY_LAST_KNOWN_VERSION = "settings_last_known_version"
         private const val KEY_HAS_COMPLETED_ONBOARDING = "settings_has_completed_onboarding"

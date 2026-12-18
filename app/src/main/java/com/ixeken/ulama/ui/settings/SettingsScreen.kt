@@ -172,6 +172,7 @@ fun SettingsScreen(
     onNotificationLeadMinutesChanged: (Int) -> Unit = {},
     onAutoFollowFavoritesChanged: (Boolean) -> Unit = {},
     onDataSaverModeChanged: (Boolean) -> Unit = {},
+    onControlCenterEnabledChanged: (Boolean) -> Unit = {},
     onCheckUpdatesOnStartChanged: (Boolean) -> Unit = {},
     onShowWalkthrough: () -> Unit = {},
     onBackClick: () -> Unit,
@@ -268,6 +269,7 @@ fun SettingsScreen(
                                         onThemeModeChanged = onThemeModeChanged,
                                         onColorPaletteChanged = onColorPaletteChanged,
                                         onMotionStyleChanged = onMotionStyleChanged,
+                                        onControlCenterEnabledChanged = onControlCenterEnabledChanged,
                                         showBackButton = !isTwoPane,
                                         onBackClick = navigateBackInSettings
                                     )
@@ -741,6 +743,7 @@ private fun AppearanceSettingsContent(
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
     onMotionStyleChanged: (MotionStyle) -> Unit,
+    onControlCenterEnabledChanged: (Boolean) -> Unit,
     showBackButton: Boolean = true,
     onBackClick: () -> Unit
 ) {
@@ -861,6 +864,40 @@ private fun AppearanceSettingsContent(
                         },
                         icon = painterResource(R.drawable.ic_animation),
                         iconContentDescription = stringResource(R.string.cd_settings_animation),
+                        shape = UlamaTheme.shapes.card
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(UlamaTheme.spacing.large))
+
+                // Etiqueta de seccion: Navegacion
+                Text(
+                    text = stringResource(R.string.settings_section_navigation),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(
+                        start = UlamaTheme.spacing.medium,
+                        bottom = UlamaTheme.spacing.small
+                    )
+                )
+
+                // Tarjeta 3: Centro de control opcional para navegacion en modo compacto
+                Surface(
+                    shape = UlamaTheme.shapes.card,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = UlamaTheme.borders.cardBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateListEntry(index = 3, key = "appearance_navigation")
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_control_center_title),
+                        description = stringResource(R.string.settings_control_center_desc),
+                        checked = appSettings.controlCenterEnabled,
+                        onCheckedChange = onControlCenterEnabledChanged,
+                        icon = painterResource(R.drawable.ic_bottom_panel_open),
+                        iconContentDescription = stringResource(R.string.cd_settings_control_center),
                         shape = UlamaTheme.shapes.card
                     )
                 }
@@ -3158,7 +3195,7 @@ private fun AboutFeatureItemCard(
 }
 
 /**
- * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.4.0.
+ * Hoja modal con el desglose de cambios y nuevas caracteristicas en Ulama 2.5.0.
  */
 @Composable
 private fun ChangelogBottomSheet(

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -65,6 +66,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -88,8 +90,10 @@ import com.ixeken.ulama.service.MatchNotificationHelper
 import com.ixeken.ulama.ui.adaptive.UlamaLayoutMode
 import com.ixeken.ulama.ui.adaptive.rememberUlamaWindowLayout
 import com.ixeken.ulama.ui.competitions.CompetitionsScreen
+import com.ixeken.ulama.ui.components.ControlCenterLeagueHeader
 import com.ixeken.ulama.ui.components.PullToRefreshWithLoadingIndicator
 import com.ixeken.ulama.ui.components.TemporalFilterTabs
+import com.ixeken.ulama.ui.components.UlamaControlCenterSheet
 import com.ixeken.ulama.ui.components.UlamaFoldBottomBar
 import com.ixeken.ulama.ui.components.UlamaNavigationRail
 import com.ixeken.ulama.ui.components.UlamaTopAppBar
@@ -209,9 +213,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val currentVersion = try {
-                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.4.0"
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.5.0"
                     } catch (_: Exception) {
-                        "2.4.0"
+                        "2.5.0"
                     }
 
                     val savedVersion = settingsRepository.settings.value.lastKnownVersion
@@ -356,6 +360,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onAutoFollowFavoritesChanged = settingsRepository::setAutoFollowFavorites,
                         onDataSaverModeChanged = settingsRepository::setDataSaverMode,
+                        onControlCenterEnabledChanged = settingsRepository::setControlCenterEnabled,
                         onCheckUpdatesOnStartChanged = settingsRepository::setCheckUpdatesOnStart,
                         onShowWalkthrough = { isOnboardingSheetOpen = true },
                         onBackClick = { isSettingsOpen = false }
@@ -450,202 +455,241 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    Scaffold(
-                        topBar = {
-                            if (layoutMode == UlamaLayoutMode.COMPACT) {
-                                UlamaTopAppBar(
-                                    selectedLeague = uiState.selectedLeague,
-                                    onLeaguePickerClick = { openCompetitions(null) },
-                                    onSettingsClick = { isSettingsOpen = true },
-                                    quickLeagues = quickLeagues,
-                                    onQuickLeagueSelected = onQuickLeagueSelected,
-                                    showPagerIndicator = showLeaguePagerIndicator,
-                                    onLeaguePillDragChange = onLeaguePillDragChange
-                                )
-                            }
-                        },
-                        bottomBar = {
-                            if (layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE) {
-                                UlamaFoldBottomBar(
-                                    selectedLeague = uiState.selectedLeague,
-                                    selectedFilter = activeTabFilter,
-                                    onFilterSelected = onTemporalFilterSelected,
-                                    onLeaguePickerClick = { openCompetitions(null) },
-                                    onSettingsClick = { isSettingsOpen = true },
-                                    quickLeagues = quickLeagues,
-                                    onQuickLeagueSelected = onQuickLeagueSelected,
-                                    showPagerIndicator = showLeaguePagerIndicator,
-                                    onLeaguePillDragChange = onLeaguePillDragChange,
-                                    horizontalPadding = horizontalMargin
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    ) { innerPadding ->
-                        val leagueContent: @Composable (Modifier) -> Unit = { contentModifier ->
-                            AnimatedContent(
-                                targetState = uiState.selectedLeague,
-                                transitionSpec = {
-                                    val dir = leagueTransitionDirection
-                                    if (dir != 0) {
-                                        (slideInHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
-                                            dir * (fullWidth / 4)
-                                        } + fadeIn(animationSpec = motion.effectsSpec())) togetherWith
-                                            (slideOutHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
-                                                -dir * (fullWidth / 4)
-                                            } + fadeOut(animationSpec = motion.effectsSpec()))
-                                    } else {
-                                        fadeIn(animationSpec = motion.effectsSpec()) togetherWith
-                                            fadeOut(animationSpec = motion.effectsSpec())
-                                    }
-                                },
-                                label = "MainLeagueContentTransition",
-                                modifier = contentModifier
-                            ) { currentLeague ->
-                                if (uiState.isLoading || currentLeague != uiState.selectedLeague) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        ContainedLoadingIndicator(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                            indicatorColor = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                } else {
-                                    PullToRefreshWithLoadingIndicator(
-                                        isRefreshing = uiState.isRefreshing,
-                                        onRefresh = viewModel::refresh,
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
-                                        when (layoutMode) {
-                                            UlamaLayoutMode.FOLD_DUAL_PANE -> {
-                                                MatchesFoldDualPaneContent(
-                                                    league = currentLeague,
-                                                    uiState = uiState,
-                                                    foldPosture = foldPosture,
-                                                    pagerState = pagerState,
-                                                    pagerSnapSpec = pagerSnapSpec,
-                                                    outerHorizontalPadding = horizontalMargin,
-                                                    onMatchClick = viewModel::selectMatch,
-                                                    onManageFavorites = { openCompetitions(League.FAVORITES) },
-                                                    onManageMyLeagues = { openCompetitions(null) }
-                                                )
-                                            }
-                                            UlamaLayoutMode.EXPANDED_RAIL -> {
-                                                MatchesExpandedMultiPaneContent(
-                                                    league = currentLeague,
-                                                    uiState = uiState,
-                                                    windowLayout = windowLayout,
-                                                    pagerState = pagerState,
-                                                    pagerSnapSpec = pagerSnapSpec,
-                                                    bottomContentPadding = innerPadding.calculateBottomPadding(),
-                                                    onMatchClick = viewModel::selectMatch,
-                                                    onManageFavorites = { openCompetitions(League.FAVORITES) },
-                                                    onManageMyLeagues = { openCompetitions(null) }
-                                                )
-                                            }
-                                            UlamaLayoutMode.COMPACT -> {
-                                                HorizontalPager(
-                                                    state = pagerState,
-                                                    beyondViewportPageCount = 0,
-                                                    key = { TemporalFilter.entries[it].name },
-                                                    flingBehavior = PagerDefaults.flingBehavior(
-                                                        state = pagerState,
-                                                        snapAnimationSpec = pagerSnapSpec
-                                                    ),
-                                                    modifier = Modifier.fillMaxSize()
-                                                ) { page ->
-                                                    val pageFilter = TemporalFilter.entries[page]
-                                                    val pageMatches = uiState.matchesByFilter[pageFilter]
-                                                        ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+                    val useControlCenter = layoutMode == UlamaLayoutMode.COMPACT &&
+                        appSettings.controlCenterEnabled
 
-                                                    MatchesCompactPageContent(
-                                                        league = currentLeague,
-                                                        pageFilter = pageFilter,
-                                                        matches = pageMatches,
-                                                        uiState = uiState,
-                                                        horizontalContentPadding = horizontalMargin,
-                                                        bottomContentPadding = innerPadding.calculateBottomPadding(),
-                                                        onMatchClick = viewModel::selectMatch,
-                                                        onManageFavorites = { openCompetitions(League.FAVORITES) },
-                                                        onManageMyLeagues = { openCompetitions(null) }
-                                                    )
-                                                }
+                    val leagueContent: @Composable (Modifier, Dp) -> Unit = { contentModifier, bottomContentPadding ->
+                        AnimatedContent(
+                            targetState = uiState.selectedLeague,
+                            transitionSpec = {
+                                val dir = leagueTransitionDirection
+                                if (dir != 0) {
+                                    (slideInHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
+                                        dir * (fullWidth / 4)
+                                    } + fadeIn(animationSpec = motion.effectsSpec())) togetherWith
+                                        (slideOutHorizontally(animationSpec = motion.spatialSpec()) { fullWidth ->
+                                            -dir * (fullWidth / 4)
+                                        } + fadeOut(animationSpec = motion.effectsSpec()))
+                                } else {
+                                    fadeIn(animationSpec = motion.effectsSpec()) togetherWith
+                                        fadeOut(animationSpec = motion.effectsSpec())
+                                }
+                            },
+                            label = "MainLeagueContentTransition",
+                            modifier = contentModifier
+                        ) { currentLeague ->
+                            if (uiState.isLoading || currentLeague != uiState.selectedLeague) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ContainedLoadingIndicator(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        indicatorColor = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else {
+                                PullToRefreshWithLoadingIndicator(
+                                    isRefreshing = uiState.isRefreshing,
+                                    onRefresh = viewModel::refresh,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    when (layoutMode) {
+                                        UlamaLayoutMode.FOLD_DUAL_PANE -> {
+                                            MatchesFoldDualPaneContent(
+                                                league = currentLeague,
+                                                uiState = uiState,
+                                                foldPosture = foldPosture,
+                                                pagerState = pagerState,
+                                                pagerSnapSpec = pagerSnapSpec,
+                                                outerHorizontalPadding = horizontalMargin,
+                                                onMatchClick = viewModel::selectMatch,
+                                                onManageFavorites = { openCompetitions(League.FAVORITES) },
+                                                onManageMyLeagues = { openCompetitions(null) }
+                                            )
+                                        }
+                                        UlamaLayoutMode.EXPANDED_RAIL -> {
+                                            MatchesExpandedMultiPaneContent(
+                                                league = currentLeague,
+                                                uiState = uiState,
+                                                windowLayout = windowLayout,
+                                                pagerState = pagerState,
+                                                pagerSnapSpec = pagerSnapSpec,
+                                                bottomContentPadding = bottomContentPadding,
+                                                onMatchClick = viewModel::selectMatch,
+                                                onManageFavorites = { openCompetitions(League.FAVORITES) },
+                                                onManageMyLeagues = { openCompetitions(null) }
+                                            )
+                                        }
+                                        UlamaLayoutMode.COMPACT -> {
+                                            HorizontalPager(
+                                                state = pagerState,
+                                                beyondViewportPageCount = 0,
+                                                key = { TemporalFilter.entries[it].name },
+                                                flingBehavior = PagerDefaults.flingBehavior(
+                                                    state = pagerState,
+                                                    snapAnimationSpec = pagerSnapSpec
+                                                ),
+                                                modifier = Modifier.fillMaxSize()
+                                            ) { page ->
+                                                val pageFilter = TemporalFilter.entries[page]
+                                                val pageMatches = uiState.matchesByFilter[pageFilter]
+                                                    ?: if (pageFilter == uiState.selectedFilter) uiState.matches else emptyList()
+
+                                                MatchesCompactPageContent(
+                                                    league = currentLeague,
+                                                    pageFilter = pageFilter,
+                                                    matches = pageMatches,
+                                                    uiState = uiState,
+                                                    horizontalContentPadding = horizontalMargin,
+                                                    bottomContentPadding = bottomContentPadding,
+                                                    onMatchClick = viewModel::selectMatch,
+                                                    onManageFavorites = { openCompetitions(League.FAVORITES) },
+                                                    onManageMyLeagues = { openCompetitions(null) }
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        if (layoutMode == UlamaLayoutMode.EXPANDED_RAIL) {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                UlamaNavigationRail(
-                                    selectedLeague = uiState.selectedLeague,
-                                    selectedFilter = activeTabFilter,
-                                    onFilterSelected = onTemporalFilterSelected,
-                                    onLeaguePickerClick = { openCompetitions(null) },
-                                    onSettingsClick = { isSettingsOpen = true },
-                                    quickLeagues = quickLeagues,
-                                    onQuickLeagueSelected = onQuickLeagueSelected,
-                                    showPagerIndicator = showLeaguePagerIndicator,
-                                    onLeaguePillDragChange = onLeaguePillDragChange,
-                                    showLabels = !windowLayout.isCompactRail
-                                )
-
-                                Box(
-                                    contentAlignment = Alignment.TopCenter,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
-                                        .padding(
-                                            top = innerPadding.calculateTopPadding() + UlamaTheme.spacing.screenVertical,
-                                            start = UlamaTheme.spacing.expandedRailContentGap,
-                                            end = horizontalMargin
-                                        )
-                                ) {
-                                    leagueContent(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth)
-                                    )
-                                }
-                            }
-                        } else {
-                            val isFold = layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE
+                    if (useControlCenter) {
+                        UlamaControlCenterSheet(
+                            selectedLeague = uiState.selectedLeague,
+                            selectedFilter = activeTabFilter,
+                            onFilterSelected = onTemporalFilterSelected,
+                            onSelectFavorites = {
+                                leagueTransitionDirection = 0
+                                viewModel.selectLeague(League.FAVORITES)
+                            },
+                            onSelectMyLeagues = {
+                                leagueTransitionDirection = 0
+                                viewModel.selectLeague(League.MY_LEAGUES)
+                            },
+                            onOpenCompetitions = { openCompetitions(null) },
+                            onOpenSettings = { isSettingsOpen = true },
+                            modifier = Modifier.fillMaxSize()
+                        ) { sheetPadding ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(
-                                        top = innerPadding.calculateTopPadding(),
-                                        bottom = if (isFold) innerPadding.calculateBottomPadding() else UlamaTheme.spacing.none
-                                    )
-                                    .padding(top = UlamaTheme.spacing.screenVertical)
+                                modifier = Modifier.fillMaxSize()
                             ) {
-                                if (!isFold) {
-                                    TemporalFilterTabs(
-                                        selectedFilter = activeTabFilter,
-                                        onFilterSelected = onTemporalFilterSelected,
-                                        modifier = Modifier
-                                            .padding(horizontal = horizontalMargin)
-                                            .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
-                                    )
-
-                                    Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
-                                }
+                                ControlCenterLeagueHeader(selectedLeague = uiState.selectedLeague)
 
                                 leagueContent(
-                                    if (isFold) {
-                                        Modifier.fillMaxSize()
-                                    } else {
-                                        Modifier
-                                            .fillMaxSize()
-                                            .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
-                                    }
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2),
+                                    sheetPadding.calculateBottomPadding()
                                 )
+                            }
+                        }
+                    } else {
+                        Scaffold(
+                            topBar = {
+                                if (layoutMode == UlamaLayoutMode.COMPACT) {
+                                    UlamaTopAppBar(
+                                        selectedLeague = uiState.selectedLeague,
+                                        onLeaguePickerClick = { openCompetitions(null) },
+                                        onSettingsClick = { isSettingsOpen = true },
+                                        quickLeagues = quickLeagues,
+                                        onQuickLeagueSelected = onQuickLeagueSelected,
+                                        showPagerIndicator = showLeaguePagerIndicator,
+                                        onLeaguePillDragChange = onLeaguePillDragChange
+                                    )
+                                }
+                            },
+                            bottomBar = {
+                                if (layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE) {
+                                    UlamaFoldBottomBar(
+                                        selectedLeague = uiState.selectedLeague,
+                                        selectedFilter = activeTabFilter,
+                                        onFilterSelected = onTemporalFilterSelected,
+                                        onLeaguePickerClick = { openCompetitions(null) },
+                                        onSettingsClick = { isSettingsOpen = true },
+                                        quickLeagues = quickLeagues,
+                                        onQuickLeagueSelected = onQuickLeagueSelected,
+                                        showPagerIndicator = showLeaguePagerIndicator,
+                                        onLeaguePillDragChange = onLeaguePillDragChange,
+                                        horizontalPadding = horizontalMargin
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        ) { innerPadding ->
+                            if (layoutMode == UlamaLayoutMode.EXPANDED_RAIL) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    UlamaNavigationRail(
+                                        selectedLeague = uiState.selectedLeague,
+                                        selectedFilter = activeTabFilter,
+                                        onFilterSelected = onTemporalFilterSelected,
+                                        onLeaguePickerClick = { openCompetitions(null) },
+                                        onSettingsClick = { isSettingsOpen = true },
+                                        quickLeagues = quickLeagues,
+                                        onQuickLeagueSelected = onQuickLeagueSelected,
+                                        showPagerIndicator = showLeaguePagerIndicator,
+                                        onLeaguePillDragChange = onLeaguePillDragChange,
+                                        showLabels = !windowLayout.isCompactRail
+                                    )
+
+                                    Box(
+                                        contentAlignment = Alignment.TopCenter,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                                            .padding(
+                                                top = innerPadding.calculateTopPadding() + UlamaTheme.spacing.screenVertical,
+                                                start = UlamaTheme.spacing.expandedRailContentGap,
+                                                end = horizontalMargin
+                                            )
+                                    ) {
+                                        leagueContent(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth),
+                                            innerPadding.calculateBottomPadding()
+                                        )
+                                    }
+                                }
+                            } else {
+                                val isFold = layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(
+                                            top = innerPadding.calculateTopPadding(),
+                                            bottom = if (isFold) innerPadding.calculateBottomPadding() else UlamaTheme.spacing.none
+                                        )
+                                        .padding(top = UlamaTheme.spacing.screenVertical)
+                                ) {
+                                    if (!isFold) {
+                                        TemporalFilterTabs(
+                                            selectedFilter = activeTabFilter,
+                                            onFilterSelected = onTemporalFilterSelected,
+                                            modifier = Modifier
+                                                .padding(horizontal = horizontalMargin)
+                                                .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
+                                        )
+
+                                        Spacer(modifier = Modifier.height(UlamaTheme.spacing.contentSpacing))
+                                    }
+
+                                    leagueContent(
+                                        if (isFold) {
+                                            Modifier.fillMaxSize()
+                                        } else {
+                                            Modifier
+                                                .fillMaxSize()
+                                                .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
+                                        },
+                                        innerPadding.calculateBottomPadding()
+                                    )
+                                }
                             }
                         }
                     }
