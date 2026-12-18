@@ -1,23 +1,40 @@
 package com.ixeken.ulama.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.League
 import com.ixeken.ulama.core.model.TemporalFilter
 import com.ixeken.ulama.ui.theme.UlamaTheme
@@ -52,6 +69,9 @@ fun UlamaNavigationRail(
     showPagerIndicator: Boolean = true,
     onLeaguePillDragChange: (Boolean) -> Unit = {},
     showLabels: Boolean = true,
+    isControlCenterMode: Boolean = false,
+    isControlCenterOpen: Boolean = false,
+    onToggleControlCenter: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val railWidth = if (showLabels) {
@@ -80,43 +100,135 @@ fun UlamaNavigationRail(
                 )
                 .width(railWidth)
         ) {
-            TemporalFilterTabs(
-                selectedFilter = selectedFilter,
-                onFilterSelected = onFilterSelected,
-                isVertical = true,
-                showLabels = showLabels,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
+            if (isControlCenterMode) {
+                // En modo Centro de control centramos los filtros temporalmente y dejamos
+                // un unico boton abajo que despliega el panel flotante lateral.
+                Spacer(modifier = Modifier.weight(1f))
 
-            Spacer(
-                modifier = Modifier.height(
-                    if (showLabels) UlamaTheme.spacing.contentSpacing else UlamaTheme.spacing.small
+                TemporalFilterTabs(
+                    selectedFilter = selectedFilter,
+                    onFilterSelected = onFilterSelected,
+                    isVertical = true,
+                    showLabels = showLabels,
+                    wrapVerticalContent = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                ControlCenterRailButton(
+                    isOpen = isControlCenterOpen,
+                    onClick = onToggleControlCenter,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                TemporalFilterTabs(
+                    selectedFilter = selectedFilter,
+                    onFilterSelected = onFilterSelected,
+                    isVertical = true,
+                    showLabels = showLabels,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+
+                Spacer(
+                    modifier = Modifier.height(
+                        if (showLabels) UlamaTheme.spacing.contentSpacing else UlamaTheme.spacing.small
+                    )
+                )
+
+                UlamaLeagueSelectorPill(
+                    selectedLeague = selectedLeague,
+                    onLeaguePickerClick = onLeaguePickerClick,
+                    quickLeagues = quickLeagues,
+                    onQuickLeagueSelected = onQuickLeagueSelected,
+                    showPagerIndicator = showPagerIndicator,
+                    onLeaguePillDragChange = onLeaguePillDragChange,
+                    isStacked = true,
+                    reserveIndicatorSpace = true,
+                    fillWidth = true,
+                    showLabels = showLabels,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(UlamaTheme.spacing.small))
+
+                UlamaSettingsButton(
+                    onClick = onSettingsClick,
+                    isStacked = true,
+                    showLabels = showLabels,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Boton inferior unico del riel lateral para abrir o cerrar el panel flotante del Centro de control.
+ */
+@Composable
+private fun ControlCenterRailButton(
+    isOpen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val motion = UlamaTheme.motion
+    val shape = rememberAnimatedShape(
+        isPressed = isPressed,
+        isSelected = isOpen,
+        restRadius = UlamaTheme.shapes.tabRestRadius,
+        morphedRadius = UlamaTheme.shapes.tabMorphedRadius
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (isOpen) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = motion.effectsSpec(),
+        label = "ControlCenterRailBtnContainer"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isOpen) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = motion.effectsSpec(),
+        label = "ControlCenterRailBtnContent"
+    )
+    val accessibilityLabel = stringResource(R.string.cd_control_center_toggle)
+
+    Surface(
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .defaultMinSize(minHeight = UlamaTheme.dimensions.minTouchTarget)
+            .bounceClick(interactionSource = interactionSource, motion = motion)
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
             )
-
-            UlamaLeagueSelectorPill(
-                selectedLeague = selectedLeague,
-                onLeaguePickerClick = onLeaguePickerClick,
-                quickLeagues = quickLeagues,
-                onQuickLeagueSelected = onQuickLeagueSelected,
-                showPagerIndicator = showPagerIndicator,
-                onLeaguePillDragChange = onLeaguePillDragChange,
-                isStacked = true,
-                reserveIndicatorSpace = true,
-                fillWidth = true,
-                showLabels = showLabels,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(UlamaTheme.spacing.small))
-
-            UlamaSettingsButton(
-                onClick = onSettingsClick,
-                isStacked = true,
-                showLabels = showLabels,
-                modifier = Modifier.fillMaxWidth()
+            .semantics { contentDescription = accessibilityLabel }
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = UlamaTheme.spacing.small)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_bottom_panel_open),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(UlamaTheme.dimensions.iconNormal)
             )
         }
     }

@@ -16,12 +16,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +50,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -91,6 +97,7 @@ import com.ixeken.ulama.ui.adaptive.UlamaLayoutMode
 import com.ixeken.ulama.ui.adaptive.rememberUlamaWindowLayout
 import com.ixeken.ulama.ui.competitions.CompetitionsScreen
 import com.ixeken.ulama.ui.components.ControlCenterLeagueHeader
+import com.ixeken.ulama.ui.components.ControlCenterSidePanel
 import com.ixeken.ulama.ui.components.PullToRefreshWithLoadingIndicator
 import com.ixeken.ulama.ui.components.TemporalFilterTabs
 import com.ixeken.ulama.ui.components.UlamaControlCenterSheet
@@ -455,8 +462,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val useControlCenter = layoutMode == UlamaLayoutMode.COMPACT &&
-                        appSettings.controlCenterEnabled
+                    val useControlCenter = appSettings.controlCenterEnabled
+                    val useControlCenterSheet = useControlCenter &&
+                        (layoutMode == UlamaLayoutMode.COMPACT || layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE)
 
                     val leagueContent: @Composable (Modifier, Dp) -> Unit = { contentModifier, bottomContentPadding ->
                         AnimatedContent(
@@ -505,7 +513,8 @@ class MainActivity : ComponentActivity() {
                                                 outerHorizontalPadding = horizontalMargin,
                                                 onMatchClick = viewModel::selectMatch,
                                                 onManageFavorites = { openCompetitions(League.FAVORITES) },
-                                                onManageMyLeagues = { openCompetitions(null) }
+                                                onManageMyLeagues = { openCompetitions(null) },
+                                                bottomContentPadding = bottomContentPadding
                                             )
                                         }
                                         UlamaLayoutMode.EXPANDED_RAIL -> {
@@ -555,7 +564,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (useControlCenter) {
+                    if (useControlCenterSheet) {
+                        val isFoldSheet = layoutMode == UlamaLayoutMode.FOLD_DUAL_PANE
+                        val headerScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+                        LaunchedEffect(uiState.selectedLeague) {
+                            headerScrollBehavior.state.heightOffset = 0f
+                        }
+
                         UlamaControlCenterSheet(
                             selectedLeague = uiState.selectedLeague,
                             selectedFilter = activeTabFilter,
@@ -574,15 +589,26 @@ class MainActivity : ComponentActivity() {
                         ) { sheetPadding ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(headerScrollBehavior.nestedScrollConnection)
                             ) {
-                                ControlCenterLeagueHeader(selectedLeague = uiState.selectedLeague)
+                                ControlCenterLeagueHeader(
+                                    selectedLeague = uiState.selectedLeague,
+                                    scrollBehavior = headerScrollBehavior
+                                )
 
                                 leagueContent(
-                                    Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2),
+                                    if (isFoldSheet) {
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    } else {
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .widthIn(max = UlamaTheme.dimensions.maxContentWidth + horizontalMargin * 2)
+                                    },
                                     sheetPadding.calculateBottomPadding()
                                 )
                             }
@@ -621,6 +647,19 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         ) { innerPadding ->
                             if (layoutMode == UlamaLayoutMode.EXPANDED_RAIL) {
+                                val useRailControlCenter = useControlCenter
+                                var isControlCenterOpen by rememberSaveable { mutableStateOf(false) }
+
+                                LaunchedEffect(useRailControlCenter) {
+                                    if (!useRailControlCenter) {
+                                        isControlCenterOpen = false
+                                    }
+                                }
+
+                                BackHandler(enabled = useRailControlCenter && isControlCenterOpen) {
+                                    isControlCenterOpen = false
+                                }
+
                                 Row(modifier = Modifier.fillMaxSize()) {
                                     UlamaNavigationRail(
                                         selectedLeague = uiState.selectedLeague,
@@ -632,27 +671,130 @@ class MainActivity : ComponentActivity() {
                                         onQuickLeagueSelected = onQuickLeagueSelected,
                                         showPagerIndicator = showLeaguePagerIndicator,
                                         onLeaguePillDragChange = onLeaguePillDragChange,
-                                        showLabels = !windowLayout.isCompactRail
+                                        showLabels = !windowLayout.isCompactRail,
+                                        isControlCenterMode = useRailControlCenter,
+                                        isControlCenterOpen = isControlCenterOpen,
+                                        onToggleControlCenter = { isControlCenterOpen = !isControlCenterOpen }
                                     )
 
-                                    Box(
-                                        contentAlignment = Alignment.TopCenter,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
-                                            .padding(
-                                                top = innerPadding.calculateTopPadding() + UlamaTheme.spacing.screenVertical,
-                                                start = UlamaTheme.spacing.expandedRailContentGap,
-                                                end = horizontalMargin
-                                            )
-                                    ) {
-                                        leagueContent(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth),
-                                            innerPadding.calculateBottomPadding()
+                                    if (useRailControlCenter) {
+                                        val railHeaderScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+                                        LaunchedEffect(uiState.selectedLeague) {
+                                            railHeaderScrollBehavior.state.heightOffset = 0f
+                                        }
+                                        val scrimAlpha by animateFloatAsState(
+                                            targetValue = if (isControlCenterOpen) 0.36f else 0f,
+                                            animationSpec = motion.effectsSpec(),
+                                            label = "RailControlCenterScrimAlpha"
                                         )
+                                        val scrimColor = MaterialTheme.colorScheme.scrim
+                                        val headerLogoSize = if (windowLayout.isCompactRail) {
+                                            UlamaTheme.dimensions.iconNormal
+                                        } else {
+                                            UlamaTheme.dimensions.leagueLogoList
+                                        }
+
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .nestedScroll(railHeaderScrollBehavior.nestedScrollConnection)
+                                            ) {
+                                                ControlCenterLeagueHeader(
+                                                    selectedLeague = uiState.selectedLeague,
+                                                    scrollBehavior = railHeaderScrollBehavior,
+                                                    logoSize = headerLogoSize
+                                                )
+
+                                                Box(
+                                                    contentAlignment = Alignment.TopCenter,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxWidth()
+                                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                                                        .padding(
+                                                            start = UlamaTheme.spacing.expandedRailContentGap,
+                                                            end = horizontalMargin
+                                                        )
+                                                ) {
+                                                    leagueContent(
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth),
+                                                        innerPadding.calculateBottomPadding()
+                                                    )
+                                                }
+                                            }
+
+                                            if (scrimAlpha > 0f) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .drawBehind {
+                                                            drawRect(color = scrimColor.copy(alpha = scrimAlpha))
+                                                        }
+                                                        .then(
+                                                            if (isControlCenterOpen) {
+                                                                Modifier.clickable(
+                                                                    interactionSource = remember { MutableInteractionSource() },
+                                                                    indication = null,
+                                                                    onClick = { isControlCenterOpen = false }
+                                                                )
+                                                            } else {
+                                                                Modifier
+                                                            }
+                                                        )
+                                                )
+                                            }
+
+                                            ControlCenterSidePanel(
+                                                visible = isControlCenterOpen,
+                                                selectedLeague = uiState.selectedLeague,
+                                                onSelectFavorites = {
+                                                    leagueTransitionDirection = 0
+                                                    viewModel.selectLeague(League.FAVORITES)
+                                                },
+                                                onSelectMyLeagues = {
+                                                    leagueTransitionDirection = 0
+                                                    viewModel.selectLeague(League.MY_LEAGUES)
+                                                },
+                                                onOpenCompetitions = { openCompetitions(null) },
+                                                onOpenSettings = { isSettingsOpen = true },
+                                                onDismiss = { isControlCenterOpen = false },
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomStart)
+                                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                                    .padding(
+                                                        start = UlamaTheme.spacing.expandedRailContentGap,
+                                                        bottom = UlamaTheme.spacing.screenVertical
+                                                    )
+                                            )
+                                        }
+                                    } else {
+                                        Box(
+                                            contentAlignment = Alignment.TopCenter,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                                                .padding(
+                                                    top = innerPadding.calculateTopPadding() + UlamaTheme.spacing.screenVertical,
+                                                    start = UlamaTheme.spacing.expandedRailContentGap,
+                                                    end = horizontalMargin
+                                                )
+                                        ) {
+                                            leagueContent(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .widthIn(max = UlamaTheme.dimensions.maxExpandedContentWidth),
+                                                innerPadding.calculateBottomPadding()
+                                            )
+                                        }
                                     }
                                 }
                             } else {

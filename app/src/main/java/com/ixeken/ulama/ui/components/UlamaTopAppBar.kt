@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.League
 import com.ixeken.ulama.ui.theme.UlamaMotion
@@ -565,7 +566,8 @@ fun UlamaLeagueSelectorPill(
 @Composable
 internal fun LeaguePillIcon(
     league: League,
-    isDark: Boolean
+    isDark: Boolean,
+    size: Dp = UlamaTheme.dimensions.iconMedium
 ) {
     when (league) {
         League.FAVORITES -> {
@@ -573,7 +575,7 @@ internal fun LeaguePillIcon(
                 painter = painterResource(R.drawable.ic_star),
                 contentDescription = stringResource(league.nameRes),
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                modifier = Modifier.size(size)
             )
         }
         League.MY_LEAGUES -> {
@@ -581,7 +583,7 @@ internal fun LeaguePillIcon(
                 painter = painterResource(R.drawable.ic_trophy),
                 contentDescription = stringResource(league.nameRes),
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                modifier = Modifier.size(size)
             )
         }
         else -> {
@@ -592,7 +594,7 @@ internal fun LeaguePillIcon(
                     R.string.cd_league_logo,
                     stringResource(league.nameRes)
                 ),
-                modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                modifier = Modifier.size(size)
             )
         }
     }

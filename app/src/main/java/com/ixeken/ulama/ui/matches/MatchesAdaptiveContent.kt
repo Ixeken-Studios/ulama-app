@@ -283,6 +283,7 @@ internal fun MatchesFoldDualPaneContent(
     onMatchClick: (Match) -> Unit,
     onManageFavorites: () -> Unit,
     onManageMyLeagues: () -> Unit,
+    bottomContentPadding: Dp = UlamaTheme.spacing.none,
     modifier: Modifier = Modifier
 ) {
     val usesSecondaryPane = leagueUsesFoldSecondaryPane(league, uiState)
@@ -312,7 +313,7 @@ internal fun MatchesFoldDualPaneContent(
                     uiState = uiState,
                     startPadding = outerHorizontalPadding,
                     endPadding = UlamaTheme.spacing.none,
-                    bottomContentPadding = UlamaTheme.spacing.none,
+                    bottomContentPadding = bottomContentPadding,
                     onMatchClick = onMatchClick,
                     onManageFavorites = onManageFavorites,
                     onManageMyLeagues = onManageMyLeagues
@@ -326,7 +327,7 @@ internal fun MatchesFoldDualPaneContent(
                 uiState = uiState,
                 startPadding = UlamaTheme.spacing.none,
                 endPadding = outerHorizontalPadding,
-                bottomContentPadding = UlamaTheme.spacing.none,
+                bottomContentPadding = bottomContentPadding,
                 modifier = Modifier
                     .width(foldPosture.rightPaneWidth)
                     .fillMaxHeight()
@@ -362,7 +363,7 @@ internal fun MatchesFoldDualPaneContent(
                 columnGap = foldPosture.hingeGutter,
                 startPadding = outerHorizontalPadding,
                 endPadding = outerHorizontalPadding,
-                bottomContentPadding = UlamaTheme.spacing.none,
+                bottomContentPadding = bottomContentPadding,
                 onMatchClick = onMatchClick,
                 onManageFavorites = onManageFavorites,
                 onManageMyLeagues = onManageMyLeagues

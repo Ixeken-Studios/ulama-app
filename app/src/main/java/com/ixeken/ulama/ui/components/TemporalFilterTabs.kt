@@ -27,7 +27,8 @@ fun TemporalFilterTabs(
     onFilterSelected: (TemporalFilter) -> Unit,
     modifier: Modifier = Modifier,
     isVertical: Boolean = false,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    wrapVerticalContent: Boolean = false
 ) {
     UlamaSegmentedTabs(
         items = TemporalFilter.entries,
@@ -37,6 +38,7 @@ fun TemporalFilterTabs(
         iconRes = TemporalFilter::iconRes,
         isVertical = isVertical,
         showLabels = showLabels,
+        wrapVerticalContent = wrapVerticalContent,
         modifier = modifier
     )
 }

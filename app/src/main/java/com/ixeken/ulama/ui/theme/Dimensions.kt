@@ -54,6 +54,7 @@ val DimControlCenterTileHeight: Dp = 60.dp
 val DimControlCenterDragHandleWidth: Dp = 32.dp
 val DimControlCenterDragHandleHeight: Dp = 4.dp
 val DimControlCenterPeekFallbackHeight: Dp = 116.dp
+val DimControlCenterSidePanelWidth: Dp = 320.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -104,7 +105,8 @@ data class UlamaDimensions(
     val controlCenterTileHeight: Dp = DimControlCenterTileHeight,
     val controlCenterDragHandleWidth: Dp = DimControlCenterDragHandleWidth,
     val controlCenterDragHandleHeight: Dp = DimControlCenterDragHandleHeight,
-    val controlCenterPeekFallbackHeight: Dp = DimControlCenterPeekFallbackHeight
+    val controlCenterPeekFallbackHeight: Dp = DimControlCenterPeekFallbackHeight,
+    val controlCenterSidePanelWidth: Dp = DimControlCenterSidePanelWidth
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }

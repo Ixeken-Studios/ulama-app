@@ -3,10 +3,15 @@ package com.ixeken.ulama.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +44,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
@@ -52,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -190,65 +197,29 @@ fun UlamaControlCenterSheet(
 
                 Spacer(modifier = Modifier.height(UlamaTheme.spacing.normal))
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+                ControlCenterPillGrid(
+                    selectedLeague = selectedLeague,
+                    onSelectFavorites = {
+                        onSelectFavorites()
+                        collapseSheet()
+                    },
+                    onSelectMyLeagues = {
+                        onSelectMyLeagues()
+                        collapseSheet()
+                    },
+                    onOpenCompetitions = {
+                        onOpenCompetitions()
+                        collapseSheet()
+                    },
+                    onOpenSettings = {
+                        onOpenSettings()
+                        collapseSheet()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = UlamaTheme.dimensions.maxContentWidth)
                         .padding(bottom = UlamaTheme.spacing.normal)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ControlCenterPillButton(
-                            label = stringResource(R.string.league_favorites),
-                            iconRes = R.drawable.ic_star,
-                            isActive = selectedLeague == League.FAVORITES,
-                            onClick = {
-                                onSelectFavorites()
-                                collapseSheet()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ControlCenterPillButton(
-                            label = stringResource(R.string.league_my_leagues),
-                            iconRes = R.drawable.ic_trophy,
-                            isActive = selectedLeague == League.MY_LEAGUES,
-                            onClick = {
-                                onSelectMyLeagues()
-                                collapseSheet()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ControlCenterPillButton(
-                            label = stringResource(R.string.competitions_title),
-                            iconRes = R.drawable.ic_public,
-                            isActive = false,
-                            onClick = {
-                                onOpenCompetitions()
-                                collapseSheet()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ControlCenterPillButton(
-                            label = stringResource(R.string.settings_title),
-                            iconRes = R.drawable.ic_settings,
-                            isActive = false,
-                            onClick = {
-                                onOpenSettings()
-                                collapseSheet()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                )
             }
         },
         content = { innerPadding ->
@@ -283,15 +254,20 @@ fun UlamaControlCenterSheet(
 }
 
 /**
- * Cabecera superior compacta para el modo Centro de control. Muestra centrado el nombre de la
- * competicion activa con su emblema o icono pegado inmediatamente a la derecha.
+ * Cabecera superior compacta y colapsable para el modo Centro de control. Muestra centrado el
+ * nombre de la competicion activa con su emblema o icono pegado inmediatamente a la derecha, y
+ * se oculta al desplazar hacia abajo para liberar el espacio vertical de los partidos.
  *
  * @param selectedLeague Competicion o coleccion virtual activa.
+ * @param scrollBehavior Comportamiento de scroll para colapsar y reaparecer con la lista.
  * @param modifier Modificador base de Compose.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ControlCenterLeagueHeader(
     selectedLeague: League,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    logoSize: Dp = UlamaTheme.dimensions.leagueLogoList,
     modifier: Modifier = Modifier
 ) {
     val motion = UlamaTheme.motion
@@ -320,16 +296,174 @@ fun ControlCenterLeagueHeader(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    LeaguePillIcon(league = league, isDark = isDark)
+                    LeaguePillIcon(
+                        league = league,
+                        isDark = isDark,
+                        size = logoSize
+                    )
                 }
             }
         },
+        scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = modifier
     )
+}
+
+/**
+ * Panel flotante lateral del Centro de control para Landscape, tablet y computadora.
+ * Anclado junto al boton del riel izquierdo, contiene unicamente la cuadricula 2x2 reutilizada
+ * sin titulos repetidos ni botones redundantes y con entradas escalonadas.
+ */
+@Composable
+fun ControlCenterSidePanel(
+    visible: Boolean,
+    selectedLeague: League,
+    onSelectFavorites: () -> Unit,
+    onSelectMyLeagues: () -> Unit,
+    onOpenCompetitions: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = UlamaTheme.motion
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInHorizontally(animationSpec = motion.spatialSpec()) { -it / 4 } +
+            scaleIn(
+                animationSpec = motion.spatialSpec(),
+                initialScale = 0.92f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ) +
+            fadeIn(animationSpec = motion.effectsSpec()),
+        exit = slideOutHorizontally(animationSpec = motion.spatialSpec()) { -it / 4 } +
+            scaleOut(
+                animationSpec = motion.spatialSpec(),
+                targetScale = 0.94f,
+                transformOrigin = TransformOrigin(0f, 1f)
+            ) +
+            fadeOut(animationSpec = motion.effectsSpec()),
+        modifier = modifier
+    ) {
+        Surface(
+            shape = UlamaTheme.shapes.card,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = UlamaTheme.borders.cardBorder,
+            modifier = Modifier
+                .widthIn(max = UlamaTheme.dimensions.controlCenterSidePanelWidth)
+                .fillMaxWidth()
+        ) {
+            ControlCenterPillGrid(
+                selectedLeague = selectedLeague,
+                onSelectFavorites = {
+                    onSelectFavorites()
+                    onDismiss()
+                },
+                onSelectMyLeagues = {
+                    onSelectMyLeagues()
+                    onDismiss()
+                },
+                onOpenCompetitions = {
+                    onOpenCompetitions()
+                    onDismiss()
+                },
+                onOpenSettings = {
+                    onOpenSettings()
+                    onDismiss()
+                },
+                animateEntries = true,
+                entryKey = visible,
+                modifier = Modifier.padding(UlamaTheme.spacing.cardPadding)
+            )
+        }
+    }
+}
+
+/**
+ * Cuadricula 2x2 reutilizable de los cuatro accesos directos del Centro de control.
+ * Se comparte entre [UlamaControlCenterSheet] en celular/Fold y el panel flotante lateral
+ * en Landscape, tablet y computadora para mantener una sola fuente de verdad.
+ */
+@Composable
+internal fun ControlCenterPillGrid(
+    selectedLeague: League,
+    onSelectFavorites: () -> Unit,
+    onSelectMyLeagues: () -> Unit,
+    onOpenCompetitions: () -> Unit,
+    onOpenSettings: () -> Unit,
+    animateEntries: Boolean = false,
+    entryKey: Any = Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+        modifier = modifier
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ControlCenterPillButton(
+                label = stringResource(R.string.league_favorites),
+                iconRes = R.drawable.ic_star,
+                isActive = selectedLeague == League.FAVORITES,
+                onClick = onSelectFavorites,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (animateEntries) Modifier.animateListEntry(index = 0, key = "${entryKey}_fav")
+                        else Modifier
+                    )
+            )
+            ControlCenterPillButton(
+                label = stringResource(R.string.league_my_leagues),
+                iconRes = R.drawable.ic_trophy,
+                isActive = selectedLeague == League.MY_LEAGUES,
+                onClick = onSelectMyLeagues,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (animateEntries) Modifier.animateListEntry(index = 1, key = "${entryKey}_my_leagues")
+                        else Modifier
+                    )
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ControlCenterPillButton(
+                label = stringResource(R.string.competitions_title),
+                iconRes = R.drawable.ic_public,
+                isActive = false,
+                onClick = onOpenCompetitions,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (animateEntries) Modifier.animateListEntry(index = 2, key = "${entryKey}_competitions")
+                        else Modifier
+                    )
+            )
+            ControlCenterPillButton(
+                label = stringResource(R.string.settings_title),
+                iconRes = R.drawable.ic_settings,
+                isActive = false,
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (animateEntries) Modifier.animateListEntry(index = 3, key = "${entryKey}_settings")
+                        else Modifier
+                    )
+            )
+        }
+    }
 }
 
 /**

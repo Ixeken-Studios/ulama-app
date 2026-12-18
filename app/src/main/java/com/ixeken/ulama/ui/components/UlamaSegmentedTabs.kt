@@ -61,12 +61,13 @@ fun <T> UlamaSegmentedTabs(
     modifier: Modifier = Modifier,
     iconRes: ((T) -> Int?)? = null,
     isVertical: Boolean = false,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    wrapVerticalContent: Boolean = false
 ) {
     if (isVertical) {
         Column(
             verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.tabSpacing),
-            modifier = modifier.fillMaxHeight()
+            modifier = if (wrapVerticalContent) modifier else modifier.fillMaxHeight()
         ) {
             items.forEach { item ->
                 SegmentedTabItem(
@@ -77,9 +78,13 @@ fun <T> UlamaSegmentedTabs(
                     iconRes = iconRes,
                     isVertical = true,
                     showLabels = showLabels,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                    modifier = if (wrapVerticalContent) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    }
                 )
             }
         }

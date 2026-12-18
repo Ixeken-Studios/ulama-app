@@ -488,6 +488,7 @@
     <string name="cd_settings_animation">Animations icon</string>
     <string name="cd_settings_control_center">Control center icon</string>
     <string name="cd_control_center_drag_handle">Expand or collapse control center</string>
+    <string name="cd_control_center_toggle">Open or close control center</string>
     <string name="cd_settings_permissions">View app permissions</string>
     <string name="cd_settings_privacy">Open privacy and network info</string>
     <string name="cd_settings_info">Information icon</string>
