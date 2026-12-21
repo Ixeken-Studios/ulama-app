@@ -479,12 +479,10 @@
     <string name="settings_about_changelog_title">Historial de cambios</string>
     <string name="settings_about_changelog_sheet_title">Novedades de la versión</string>
     <string name="settings_about_changelog_sheet_subtitle">Versión 2.5.0 · Novedades y mejoras</string>
-    <string name="settings_about_changelog_adaptive_title">Horizontal, Fold, tablet y computadora</string>
-    <string name="settings_about_changelog_adaptive_desc">Nuevas vistas adaptativas con riel compacto en celular horizontal, barra inferior y doble panel en Fold, riel lateral con hasta 3 columnas en tablet y computadora, y Ajustes en dos paneles desde Fold en adelante.</string>
-    <string name="settings_about_changelog_cups_title">Tres nuevos torneos de copa</string>
-    <string name="settings_about_changelog_cups_desc">Se agregaron la Copa del Rey, la FA Cup y la Carabao Cup con soporte completo de rondas, eliminatorias de 32 clubes y seguimiento de equipos.</string>
-    <string name="settings_about_changelog_ui_title">UI mejorada</string>
-    <string name="settings_about_changelog_ui_desc">Refinamientos visuales y ajustes de interfaz en toda la aplicación.</string>
+    <string name="settings_about_changelog_appearance_title">Nuevas paletas, esquemas y AMOLED</string>
+    <string name="settings_about_changelog_appearance_desc">Selector compacto 5×2 con 10 paletas, 8 esquemas de color Material 3, modo negro puro AMOLED y ajuste de contraste tonal.</string>
+    <string name="settings_about_changelog_control_center_title">Centro de control personalizable</string>
+    <string name="settings_about_changelog_control_center_desc">Nueva navegación opcional con cuadrícula editable de 4 columnas, ligas favoritas, accesos directos e interruptores rápidos en todos los formatos.</string>
     <string name="dialog_update_confirm_manual_title">¿Buscar actualizaciones?</string>
     <string name="dialog_update_confirm_manual_desc">Se consultará el repositorio oficial de GitHub para comprobar si existe una versión más reciente de Ulama. ¿Deseas continuar?</string>
     <string name="dialog_update_confirm_on_start_title">¿Buscar al iniciar?</string>
@@ -513,7 +511,7 @@
     <string name="sheet_update_available_download">Descargar actualización</string>
     <string name="sheet_update_available_later">Más tarde</string>
     <string name="sheet_whats_new_title">Novedades de Ulama 2.5.0</string>
-    <string name="sheet_whats_new_subtitle">Tres nuevas copas europeas y mejoras de interfaz</string>
+    <string name="sheet_whats_new_subtitle">Personalización de color y Centro de control</string>
     <string name="sheet_whats_new_action_explore">Comenzar a explorar</string>
 
     <!-- Guía de Bienvenida: Walkthrough interactivo de tres pasos para el primer arranque -->

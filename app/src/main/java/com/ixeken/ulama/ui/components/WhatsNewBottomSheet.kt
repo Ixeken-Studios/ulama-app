@@ -45,19 +45,14 @@ import com.ixeken.ulama.ui.theme.UlamaTheme
  */
 internal val changelogFeatureEntries: List<Triple<Int, Int, Int>> = listOf(
     Triple(
-        R.string.settings_about_changelog_adaptive_title,
-        R.string.settings_about_changelog_adaptive_desc,
-        R.drawable.ic_devices
-    ),
-    Triple(
-        R.string.settings_about_changelog_cups_title,
-        R.string.settings_about_changelog_cups_desc,
-        R.drawable.ic_trophy
-    ),
-    Triple(
-        R.string.settings_about_changelog_ui_title,
-        R.string.settings_about_changelog_ui_desc,
+        R.string.settings_about_changelog_appearance_title,
+        R.string.settings_about_changelog_appearance_desc,
         R.drawable.ic_palette
+    ),
+    Triple(
+        R.string.settings_about_changelog_control_center_title,
+        R.string.settings_about_changelog_control_center_desc,
+        R.drawable.ic_bottom_panel_open
     )
 )
 

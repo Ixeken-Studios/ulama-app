@@ -479,12 +479,10 @@
     <string name="settings_about_changelog_title">Changelog</string>
     <string name="settings_about_changelog_sheet_title">What\'s new</string>
     <string name="settings_about_changelog_sheet_subtitle">Version 2.5.0 · Features and improvements</string>
-    <string name="settings_about_changelog_adaptive_title">Landscape, Fold, tablet, and desktop</string>
-    <string name="settings_about_changelog_adaptive_desc">New adaptive layouts with a compact icon rail in phone landscape, bottom bar and dual-pane view on Fold, left rail with up to 3 columns on tablets and desktop, plus two-pane Settings on Fold and larger screens.</string>
-    <string name="settings_about_changelog_cups_title">Three new cup tournaments</string>
-    <string name="settings_about_changelog_cups_desc">Added Copa del Rey, FA Cup, and Carabao Cup with full round support, 32-team knockout brackets, and club tracking.</string>
-    <string name="settings_about_changelog_ui_title">Improved UI</string>
-    <string name="settings_about_changelog_ui_desc">Visual refinements and interface polish across the app.</string>
+    <string name="settings_about_changelog_appearance_title">New palettes, schemes, and AMOLED</string>
+    <string name="settings_about_changelog_appearance_desc">Compact 5×2 picker with 10 palettes, 8 Material 3 color schemes, pure black AMOLED mode, and tonal contrast control.</string>
+    <string name="settings_about_changelog_control_center_title">Customizable control center</string>
+    <string name="settings_about_changelog_control_center_desc">Optional navigation panel with an editable 4-column grid, favorite leagues, shortcuts, and quick toggles across all screen sizes.</string>
     <string name="dialog_update_confirm_manual_title">Check for updates?</string>
     <string name="dialog_update_confirm_manual_desc">The official GitHub repository will be queried to check if a newer version of Ulama exists. Do you want to continue?</string>
     <string name="dialog_update_confirm_on_start_title">Check on startup?</string>
@@ -513,7 +511,7 @@
     <string name="sheet_update_available_download">Download update</string>
     <string name="sheet_update_available_later">Later</string>
     <string name="sheet_whats_new_title">What\'s new in Ulama 2.5.0</string>
-    <string name="sheet_whats_new_subtitle">Three new European cups and UI improvements</string>
+    <string name="sheet_whats_new_subtitle">Color customization and Control center navigation</string>
     <string name="sheet_whats_new_action_explore">Start exploring</string>
 
     <!-- Welcome Guide: Interactive three-step walkthrough for first app launch -->
