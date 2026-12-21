@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import com.ixeken.ulama.core.model.AppLanguage
 import com.ixeken.ulama.core.model.AppSettings
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ColorSchemeStyle
+import com.ixeken.ulama.core.model.ContrastLevel
 import com.ixeken.ulama.core.model.ControlCenterTileConfig
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.ThemeMode
@@ -21,6 +23,8 @@ interface AppSettingsRepository {
     val settings: StateFlow<AppSettings>
     fun setThemeMode(mode: ThemeMode)
     fun setColorPalette(palette: ColorPalette)
+    fun setColorSchemeStyle(style: ColorSchemeStyle)
+    fun setContrastLevel(level: ContrastLevel)
     fun setMotionStyle(style: MotionStyle)
     fun setNotificationLeadMinutes(minutes: Int)
     fun setAutoFollowFavorites(enabled: Boolean)
@@ -49,6 +53,8 @@ class AppSettingsRepositoryImpl(
     private fun loadSettings(): AppSettings {
         val themeModeStr = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
         val colorPaletteStr = prefs.getString(KEY_COLOR_PALETTE, ColorPalette.DYNAMIC.name)
+        val colorSchemeStyleStr = prefs.getString(KEY_COLOR_SCHEME_STYLE, ColorSchemeStyle.TONAL_SPOT.name)
+        val contrastLevelStr = prefs.getString(KEY_CONTRAST_LEVEL, ContrastLevel.STANDARD.name)
         val motionStyleStr = prefs.getString(KEY_MOTION_STYLE, MotionStyle.EXPRESSIVE.name)
         val leadMinutes = prefs.getInt(
             KEY_NOTIFICATION_LEAD_MINUTES,
@@ -75,6 +81,18 @@ class AppSettingsRepositoryImpl(
             ColorPalette.DYNAMIC
         }
 
+        val colorSchemeStyle = try {
+            ColorSchemeStyle.valueOf(colorSchemeStyleStr ?: ColorSchemeStyle.TONAL_SPOT.name)
+        } catch (_: IllegalArgumentException) {
+            ColorSchemeStyle.TONAL_SPOT
+        }
+
+        val contrastLevel = try {
+            ContrastLevel.valueOf(contrastLevelStr ?: ContrastLevel.STANDARD.name)
+        } catch (_: IllegalArgumentException) {
+            ContrastLevel.STANDARD
+        }
+
         val motionStyle = try {
             MotionStyle.valueOf(motionStyleStr ?: MotionStyle.EXPRESSIVE.name)
         } catch (_: IllegalArgumentException) {
@@ -90,6 +108,8 @@ class AppSettingsRepositoryImpl(
         return AppSettings(
             themeMode = themeMode,
             colorPalette = colorPalette,
+            colorSchemeStyle = colorSchemeStyle,
+            contrastLevel = contrastLevel,
             motionStyle = motionStyle,
             appLanguage = appLanguage,
             notificationLeadMinutes = leadMinutes,
@@ -111,6 +131,16 @@ class AppSettingsRepositoryImpl(
     override fun setColorPalette(palette: ColorPalette) {
         prefs.edit().putString(KEY_COLOR_PALETTE, palette.name).apply()
         _settings.value = _settings.value.copy(colorPalette = palette)
+    }
+
+    override fun setColorSchemeStyle(style: ColorSchemeStyle) {
+        prefs.edit().putString(KEY_COLOR_SCHEME_STYLE, style.name).apply()
+        _settings.value = _settings.value.copy(colorSchemeStyle = style)
+    }
+
+    override fun setContrastLevel(level: ContrastLevel) {
+        prefs.edit().putString(KEY_CONTRAST_LEVEL, level.name).apply()
+        _settings.value = _settings.value.copy(contrastLevel = level)
     }
 
     override fun setMotionStyle(style: MotionStyle) {
@@ -168,6 +198,8 @@ class AppSettingsRepositoryImpl(
         private const val PREFS_NAME = "ulama_user_preferences"
         private const val KEY_THEME_MODE = "settings_theme_mode"
         private const val KEY_COLOR_PALETTE = "settings_color_palette"
+        private const val KEY_COLOR_SCHEME_STYLE = "settings_color_scheme_style"
+        private const val KEY_CONTRAST_LEVEL = "settings_contrast_level"
         private const val KEY_MOTION_STYLE = "settings_motion_style"
         private const val KEY_APP_LANGUAGE = "settings_app_language"
         private const val KEY_NOTIFICATION_LEAD_MINUTES = "settings_notification_lead_minutes"

@@ -2,6 +2,7 @@ package com.ixeken.ulama.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ButtonGroupDefaults
@@ -17,6 +18,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.ixeken.ulama.ui.theme.UlamaTheme
 
 /**
  * Grupo de botones conectados oficial de Material 3 Expressive para seleccion unica.
@@ -38,43 +40,78 @@ fun <T> ExpressiveConnectedButtonGroup(
     labelProvider: @Composable (T) -> String,
     modifier: Modifier = Modifier
 ) {
+    val isCompact = options.size >= 4
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         options.forEachIndexed { index, option ->
-            val isSelected = option == selectedOption
-            val interactionSource = remember { MutableInteractionSource() }
-            val shapes = when (index) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }
-
-            ToggleButton(
-                checked = isSelected,
-                onCheckedChange = { onOptionSelected(option) },
-                shapes = shapes,
-                interactionSource = interactionSource,
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton }
-                    .bounceClick(enabled = true, interactionSource = interactionSource)
-            ) {
-                Text(
-                    text = labelProvider(option),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            ConnectedOptionButton(
+                label = labelProvider(option),
+                isSelected = option == selectedOption,
+                index = index,
+                lastIndex = options.lastIndex,
+                isCompact = isCompact,
+                onClick = { onOptionSelected(option) },
+                modifier = Modifier.weight(1f)
+            )
         }
+    }
+}
+
+/**
+ * Boton individual reutilizable para grupos conectados de una o varias filas (ej. cuadricula 4x2).
+ * Reduce padding horizontal y escala tipografica en filas densas de 4+ elementos para evitar truncamientos en 360dp.
+ */
+@Composable
+internal fun ConnectedOptionButton(
+    label: String,
+    isSelected: Boolean,
+    index: Int,
+    lastIndex: Int,
+    isCompact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shapes = when (index) {
+        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+        lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+    }
+    val contentPadding = PaddingValues(
+        horizontal = if (isCompact) UlamaTheme.spacing.small else UlamaTheme.spacing.medium,
+        vertical = UlamaTheme.spacing.small
+    )
+
+    ToggleButton(
+        checked = isSelected,
+        onCheckedChange = { onClick() },
+        enabled = enabled,
+        shapes = shapes,
+        interactionSource = interactionSource,
+        contentPadding = contentPadding,
+        colors = ToggleButtonDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        modifier = modifier
+            .semantics { role = Role.RadioButton }
+            .bounceClick(enabled = enabled, interactionSource = interactionSource)
+    ) {
+        Text(
+            text = label,
+            style = if (isCompact) {
+                MaterialTheme.typography.labelMedium
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

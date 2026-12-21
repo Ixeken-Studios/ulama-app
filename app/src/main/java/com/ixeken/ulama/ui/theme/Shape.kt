@@ -23,6 +23,7 @@ val RadiusMicro: Dp = 2.dp
 val RadiusExtraSmall: Dp = 4.dp
 val RadiusSmall: Dp = 8.dp
 val RadiusMediumSmall: Dp = 12.dp
+val RadiusPaletteSelected: Dp = 14.dp
 val RadiusMedium: Dp = 16.dp
 val RadiusLarge: Dp = 20.dp
 val RadiusExtraLarge: Dp = 28.dp
@@ -71,6 +72,7 @@ data class UlamaShapes(
     val listSegmentActiveRadius: Dp = RadiusLarge,
     val teamCardRestRadius: Dp = RadiusMedium,
     val teamCardSelectedRadius: Dp = RadiusExtraLarge,
+    val paletteSwatchSelectedRadius: Dp = RadiusPaletteSelected,
     val crestFallbackShapes: List<Shape> = listOf(CircleShape)
 )
 

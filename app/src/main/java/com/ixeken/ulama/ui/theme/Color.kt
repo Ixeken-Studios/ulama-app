@@ -290,6 +290,18 @@ val AmberDarkSurfaceContainerHigh = Color(0xFF2C2924)
 val AmberDarkSurfaceContainerHighest = Color(0xFF37342E)
 
 /**
+ * Nivel 1: Semillas y contenedores de muestra para las paletas adicionales generadas con MaterialKolor.
+ */
+val TerracottaSeed = Color(0xFFA83924)
+val TerracottaSwatchContainer = Color(0xFFFFDAD2)
+val TealSeed = Color(0xFF006A6A)
+val TealSwatchContainer = Color(0xFFB2F1EF)
+val RaspberrySeed = Color(0xFF9C3661)
+val RaspberrySwatchContainer = Color(0xFFFFD9E4)
+val WineSeed = Color(0xFF7F2941)
+val WineSwatchContainer = Color(0xFFFFD9DF)
+
+/**
  * Nivel 1: Tonos primitivos deportivos para tarjetas disciplinarias y pizarra tactica.
  * Se mantienen independientes del esquema de acentos para preservar legibilidad reglamentaria.
  */

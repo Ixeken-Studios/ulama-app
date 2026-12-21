@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
             val darkTheme = when (appSettings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
             val isExpressive = appSettings.motionStyle == MotionStyle.EXPRESSIVE
 
@@ -196,6 +196,9 @@ class MainActivity : ComponentActivity() {
             UlamaTheme(
                 darkTheme = darkTheme,
                 colorPalette = appSettings.colorPalette,
+                colorSchemeStyle = appSettings.colorSchemeStyle,
+                contrastLevel = appSettings.contrastLevel,
+                isAmoled = appSettings.themeMode == ThemeMode.AMOLED,
                 isExpressiveMotion = isExpressive,
                 dataSaver = appSettings.dataSaverMode
             ) {
@@ -370,6 +373,8 @@ class MainActivity : ComponentActivity() {
                         initialDestination = settingsInitialDestination,
                         onThemeModeChanged = settingsRepository::setThemeMode,
                         onColorPaletteChanged = settingsRepository::setColorPalette,
+                        onColorSchemeStyleChanged = settingsRepository::setColorSchemeStyle,
+                        onContrastLevelChanged = settingsRepository::setContrastLevel,
                         onMotionStyleChanged = settingsRepository::setMotionStyle,
                         onAppLanguageChanged = { language ->
                             settingsRepository.setAppLanguage(language)

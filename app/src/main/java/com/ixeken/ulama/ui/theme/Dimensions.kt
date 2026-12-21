@@ -59,6 +59,13 @@ val DimControlCenterSidePanelWideWidth: Dp = 360.dp
 val DimControlCenterCellHeight: Dp = 64.dp
 val DimControlCenterRemoveBadgeSize: Dp = 22.dp
 val DimControlCenterResizeHandleStroke: Dp = 3.dp
+val DimPaletteSwatchTouchSize: Dp = 48.dp
+val DimPaletteSwatchFrameSize: Dp = 44.dp
+val DimPaletteSwatchCanvasSize: Dp = 36.dp
+val DimPaletteSwatchCheckSize: Dp = 18.dp
+val DimPaletteSwatchStrokeWidth: Dp = 2.dp
+val DimPaletteSwatchInnerPadding: Dp = 2.dp
+val DimSettingsIconBadgeSize: Dp = 40.dp
 
 /**
  * Nivel 2: Tokens semanticos de dimensiones para componentes de UI.
@@ -114,7 +121,14 @@ data class UlamaDimensions(
     val controlCenterSidePanelWideWidth: Dp = DimControlCenterSidePanelWideWidth,
     val controlCenterCellHeight: Dp = DimControlCenterCellHeight,
     val controlCenterRemoveBadgeSize: Dp = DimControlCenterRemoveBadgeSize,
-    val controlCenterResizeHandleStroke: Dp = DimControlCenterResizeHandleStroke
+    val controlCenterResizeHandleStroke: Dp = DimControlCenterResizeHandleStroke,
+    val paletteSwatchTouchSize: Dp = DimPaletteSwatchTouchSize,
+    val paletteSwatchFrameSize: Dp = DimPaletteSwatchFrameSize,
+    val paletteSwatchCanvasSize: Dp = DimPaletteSwatchCanvasSize,
+    val paletteSwatchCheckSize: Dp = DimPaletteSwatchCheckSize,
+    val paletteSwatchStrokeWidth: Dp = DimPaletteSwatchStrokeWidth,
+    val paletteSwatchInnerPadding: Dp = DimPaletteSwatchInnerPadding,
+    val settingsIconBadgeSize: Dp = DimSettingsIconBadgeSize
 )
 
 val LocalUlamaDimensions = staticCompositionLocalOf { UlamaDimensions() }

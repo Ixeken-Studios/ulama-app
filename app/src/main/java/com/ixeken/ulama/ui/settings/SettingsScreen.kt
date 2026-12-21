@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -48,6 +50,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -77,6 +80,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
+import com.ixeken.ulama.ui.components.ConnectedOptionButton
 import com.ixeken.ulama.ui.components.ExpressiveConnectedButtonGroup
 import com.ixeken.ulama.ui.components.changelogFeatureEntries
 import androidx.compose.runtime.Composable
@@ -92,25 +96,41 @@ import com.ixeken.ulama.data.update.GithubUpdateChecker
 import com.ixeken.ulama.data.update.UpdateCheckResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.ixeken.ulama.R
 import com.ixeken.ulama.core.model.AppLanguage
 import com.ixeken.ulama.core.model.AppSettings
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ColorSchemeStyle
+import com.ixeken.ulama.core.model.ContrastLevel
 import com.ixeken.ulama.core.model.MotionStyle
 import com.ixeken.ulama.core.model.ThemeMode
 import com.ixeken.ulama.service.MatchAlarmScheduler
@@ -128,8 +148,16 @@ import com.ixeken.ulama.ui.theme.DarkGreen
 import com.ixeken.ulama.ui.theme.PurplePrimary
 import com.ixeken.ulama.ui.theme.PurpleSecondaryContainer
 import com.ixeken.ulama.ui.theme.RadiusLarge
+import com.ixeken.ulama.ui.theme.RaspberrySeed
+import com.ixeken.ulama.ui.theme.RaspberrySwatchContainer
+import com.ixeken.ulama.ui.theme.TealSeed
+import com.ixeken.ulama.ui.theme.TealSwatchContainer
+import com.ixeken.ulama.ui.theme.TerracottaSeed
+import com.ixeken.ulama.ui.theme.TerracottaSwatchContainer
 import com.ixeken.ulama.ui.theme.UlamaTheme
 import com.ixeken.ulama.ui.theme.VanillaWhite
+import com.ixeken.ulama.ui.theme.WineSeed
+import com.ixeken.ulama.ui.theme.WineSwatchContainer
 
 /**
  * Subpantallas de detalle accesibles desde la raiz de ajustes y el panel derecho en Two-Pane.
@@ -169,6 +197,8 @@ fun SettingsScreen(
     initialDestination: SettingsDetailDestination? = null,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
+    onColorSchemeStyleChanged: (ColorSchemeStyle) -> Unit = {},
+    onContrastLevelChanged: (ContrastLevel) -> Unit = {},
     onMotionStyleChanged: (MotionStyle) -> Unit,
     onAppLanguageChanged: (AppLanguage) -> Unit = {},
     onNotificationLeadMinutesChanged: (Int) -> Unit = {},
@@ -275,6 +305,8 @@ fun SettingsScreen(
                                         appSettings = appSettings,
                                         onThemeModeChanged = onThemeModeChanged,
                                         onColorPaletteChanged = onColorPaletteChanged,
+                                        onColorSchemeStyleChanged = onColorSchemeStyleChanged,
+                                        onContrastLevelChanged = onContrastLevelChanged,
                                         onMotionStyleChanged = onMotionStyleChanged,
                                         onControlCenterEnabledChanged = onControlCenterEnabledChanged,
                                         showBackButton = !isTwoPane,
@@ -749,6 +781,8 @@ private fun AppearanceSettingsContent(
     appSettings: AppSettings,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onColorPaletteChanged: (ColorPalette) -> Unit,
+    onColorSchemeStyleChanged: (ColorSchemeStyle) -> Unit,
+    onContrastLevelChanged: (ContrastLevel) -> Unit,
     onMotionStyleChanged: (MotionStyle) -> Unit,
     onControlCenterEnabledChanged: (Boolean) -> Unit,
     showBackButton: Boolean = true,
@@ -802,6 +836,7 @@ private fun AppearanceSettingsContent(
                     bottomStart = UlamaTheme.shapes.cardConnectedInnerRadius,
                     bottomEnd = UlamaTheme.shapes.cardConnectedInnerRadius
                 )
+                val middleConnectedShape = RoundedCornerShape(UlamaTheme.shapes.cardConnectedInnerRadius)
                 val bottomConnectedShape = RoundedCornerShape(
                     topStart = UlamaTheme.shapes.cardConnectedInnerRadius,
                     topEnd = UlamaTheme.shapes.cardConnectedInnerRadius,
@@ -809,13 +844,11 @@ private fun AppearanceSettingsContent(
                     bottomEnd = UlamaTheme.shapes.cardRestRadius
                 )
 
-                // Grupo conectado: Paleta de colores y modo de tema
-                // Grupo conectado de paleta y modo de tema
+                // Grupo conectado: Paleta 5x2, Esquema 4x2, Modo de tema con AMOLED y Contraste tonal M3
                 Column(
                     verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.connectedCardSpacing),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Elemento superior: Muestras de paleta de colores
                     ColorPaletteSettingCard(
                         colorPalette = appSettings.colorPalette,
                         onColorPaletteChanged = onColorPaletteChanged,
@@ -823,12 +856,26 @@ private fun AppearanceSettingsContent(
                         modifier = Modifier.animateListEntry(index = 0, key = "appearance_palette")
                     )
 
-                    // Elemento inferior: Modo de tema con Connected Button Group
+                    ColorSchemeSettingCard(
+                        colorSchemeStyle = appSettings.colorSchemeStyle,
+                        isMonochrome = appSettings.colorPalette.isMonochrome,
+                        onColorSchemeStyleChanged = onColorSchemeStyleChanged,
+                        shape = middleConnectedShape,
+                        modifier = Modifier.animateListEntry(index = 1, key = "appearance_color_scheme")
+                    )
+
                     ThemeModeSettingCard(
                         themeMode = appSettings.themeMode,
                         onThemeModeChanged = onThemeModeChanged,
+                        shape = middleConnectedShape,
+                        modifier = Modifier.animateListEntry(index = 2, key = "appearance_theme_mode")
+                    )
+
+                    ContrastSettingCard(
+                        contrastLevel = appSettings.contrastLevel,
+                        onContrastLevelChanged = onContrastLevelChanged,
                         shape = bottomConnectedShape,
-                        modifier = Modifier.animateListEntry(index = 1, key = "appearance_theme_mode")
+                        modifier = Modifier.animateListEntry(index = 3, key = "appearance_contrast")
                     )
                 }
 
@@ -853,7 +900,7 @@ private fun AppearanceSettingsContent(
                     border = UlamaTheme.borders.cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateListEntry(index = 2, key = "appearance_motion")
+                        .animateListEntry(index = 4, key = "appearance_motion")
                 ) {
                     val isExpressive = appSettings.motionStyle == MotionStyle.EXPRESSIVE
                     SettingsSwitchRow(
@@ -896,7 +943,7 @@ private fun AppearanceSettingsContent(
                     border = UlamaTheme.borders.cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateListEntry(index = 3, key = "appearance_navigation")
+                        .animateListEntry(index = 5, key = "appearance_navigation")
                 ) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_control_center_title),
@@ -916,195 +963,155 @@ private fun AppearanceSettingsContent(
 }
 
 /**
- * Muestra circular de paleta de colores con halo de seleccion al estilo Pixel Colors.
+ * Muestra circular compacta de paleta de colores con metamorfosis de marco e insignia de seleccion.
+ * Aisla animaciones de borde y escala en fases de dibujado y graphicsLayer para evitar recomposiciones.
  */
 @Composable
 internal fun ColorPaletteSwatch(
     palette: ColorPalette,
     isSelected: Boolean,
+    dynamicPrimary: Color,
+    dynamicSecondary: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val isDark = UlamaTheme.isDark
-    val dynamicColors = remember(context, isDark) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            null
-        }
-    }
-    val dynamicPrimary = dynamicColors?.primary ?: Color(0xFF006C4C)
-    val dynamicSecondary = dynamicColors?.secondaryContainer ?: Color(0xFF89F8C7)
-
-    val outlineColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color.Transparent
-    }
+    val label = stringResource(palette.labelRes)
+    val motion = UlamaTheme.motion
+    val dimensions = UlamaTheme.dimensions
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val surfaceContainerColor = MaterialTheme.colorScheme.surfaceContainer
     val outlineBorderColor = MaterialTheme.colorScheme.outlineVariant
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val interactionSource = remember { MutableInteractionSource() }
+    val frameSize = dimensions.paletteSwatchFrameSize
+    val selectedCorner = UlamaTheme.shapes.paletteSwatchSelectedRadius
+    val strokeWidth = dimensions.paletteSwatchStrokeWidth
+    val cornerRadiusState = animateDpAsState(
+        targetValue = if (isSelected) selectedCorner else frameSize / 2f,
+        animationSpec = motion.spatialSpec(),
+        label = "swatchCorner"
+    )
+    val borderColorState = animateColorAsState(
+        targetValue = if (isSelected) primaryColor else Color.Transparent,
+        animationSpec = motion.effectsSpec(),
+        label = "swatchBorder"
+    )
+    val checkScaleState = animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = motion.spatialSpec(),
+        label = "swatchCheckScale"
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(),
-                onClick = onClick
-            )
-            .padding(UlamaTheme.spacing.small)
+            .size(dimensions.paletteSwatchTouchSize)
+            .bounceClick(enabled = true, interactionSource = interactionSource)
     ) {
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(56.dp)
-                .border(2.dp, outlineColor, RoundedCornerShape(18.dp))
-                .padding(4.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(bounded = true, radius = frameSize / 2f),
+                    onClick = onClick
+                )
+                .semantics {
+                    contentDescription = label
+                    role = Role.RadioButton
+                    selected = isSelected
+                }
         ) {
-            Canvas(modifier = Modifier.size(44.dp)) {
-                when (palette) {
-                    ColorPalette.DYNAMIC -> {
-                        // Circulo dividido bicromatico con colores autenticos del wallpaper
-                        drawArc(
-                            color = dynamicPrimary,
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawArc(
-                            color = dynamicSecondary,
-                            startAngle = 0f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(frameSize)
+                    .drawBehind {
+                        val strokePx = strokeWidth.toPx()
+                        val halfStroke = strokePx / 2f
+                        val radiusPx = cornerRadiusState.value.toPx()
+                        drawRoundRect(
+                            color = borderColorState.value,
+                            topLeft = Offset(halfStroke, halfStroke),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                            style = Stroke(width = strokePx)
                         )
                     }
-                    ColorPalette.ULAMA -> {
-                        // Circulo oficial de Ulama: Verde Mesoamericano y centro Blanco Vainilla
-                        drawCircle(color = DarkGreen)
-                        drawCircle(
-                            color = VanillaWhite,
-                            radius = size.minDimension / 4f
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                    ColorPalette.MONOCHROME -> {
-                        // Circulo bicromatico blanco y negro puro estilo Pixel Monochrome
-                        drawArc(
-                            color = Color.Black,
-                            startAngle = 90f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawArc(
-                            color = Color.White,
-                            startAngle = 270f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                    ColorPalette.PURPLE -> {
-                        // Circulo bicromatico violeta y lavanda suave estilo MD3 Expressive Purple
-                        drawArc(
-                            color = PurplePrimary,
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawArc(
-                            color = PurpleSecondaryContainer,
-                            startAngle = 0f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                    ColorPalette.BLUE -> {
-                        // Circulo bicromatico azul zafiro y celeste suave estilo MD3 Expressive Blue
-                        drawArc(
-                            color = BluePrimary,
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawArc(
-                            color = BlueSecondaryContainer,
-                            startAngle = 0f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                    ColorPalette.AMBER -> {
-                        // Circulo bicromatico ambar miel y oro suave estilo MD3 Expressive Amber
-                        drawArc(
-                            color = AmberPrimary,
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawArc(
-                            color = AmberSecondaryContainer,
-                            startAngle = 0f,
-                            sweepAngle = 180f,
-                            useCenter = true
-                        )
-                        drawCircle(
-                            color = outlineBorderColor,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
+                    .padding(dimensions.paletteSwatchInnerPadding)
+            ) {
+                Canvas(modifier = Modifier.size(dimensions.paletteSwatchCanvasSize)) {
+                    val borderStroke = dimensions.borderThin.toPx()
+                    when (palette) {
+                        ColorPalette.DYNAMIC -> drawSplitHorizontalSwatch(dynamicPrimary, dynamicSecondary, outlineBorderColor, borderStroke)
+                        ColorPalette.ULAMA -> {
+                            drawCircle(color = DarkGreen)
+                            drawCircle(color = VanillaWhite, radius = size.minDimension / 4f)
+                            drawCircle(color = outlineBorderColor, style = Stroke(width = borderStroke))
+                        }
+                        ColorPalette.MONOCHROME -> {
+                            drawArc(color = Color.Black, startAngle = 90f, sweepAngle = 180f, useCenter = true)
+                            drawArc(color = Color.White, startAngle = 270f, sweepAngle = 180f, useCenter = true)
+                            drawCircle(color = outlineBorderColor, style = Stroke(width = borderStroke))
+                        }
+                        ColorPalette.PURPLE -> drawSplitHorizontalSwatch(PurplePrimary, PurpleSecondaryContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.BLUE -> drawSplitHorizontalSwatch(BluePrimary, BlueSecondaryContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.AMBER -> drawSplitHorizontalSwatch(AmberPrimary, AmberSecondaryContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.TERRACOTTA -> drawSplitHorizontalSwatch(TerracottaSeed, TerracottaSwatchContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.TEAL -> drawSplitHorizontalSwatch(TealSeed, TealSwatchContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.RASPBERRY -> drawSplitHorizontalSwatch(RaspberrySeed, RaspberrySwatchContainer, outlineBorderColor, borderStroke)
+                        ColorPalette.WINE -> drawSplitHorizontalSwatch(WineSeed, WineSwatchContainer, outlineBorderColor, borderStroke)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(UlamaTheme.spacing.extraSmall))
-
-        Text(
-            text = when (palette) {
-                ColorPalette.DYNAMIC -> stringResource(R.string.settings_color_palette_dynamic)
-                ColorPalette.ULAMA -> stringResource(R.string.settings_color_palette_ulama)
-                ColorPalette.MONOCHROME -> stringResource(R.string.settings_color_palette_monochrome)
-                ColorPalette.PURPLE -> stringResource(R.string.settings_color_palette_purple)
-                ColorPalette.BLUE -> stringResource(R.string.settings_color_palette_blue)
-                ColorPalette.AMBER -> stringResource(R.string.settings_color_palette_amber)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            textAlign = TextAlign.Center,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
+        // La insignia vive fuera del clip circular para evitar recortar su borde inferior derecho.
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .graphicsLayer {
+                    val scale = checkScaleState.value
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = scale.coerceIn(0f, 1f)
+                }
+                .size(dimensions.paletteSwatchCheckSize)
+                .background(surfaceContainerColor, CircleShape)
+                .padding(dimensions.paletteSwatchStrokeWidth)
+                .background(primaryColor, CircleShape)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = onPrimaryColor,
+                modifier = Modifier.size(dimensions.iconSmall - dimensions.paletteSwatchStrokeWidth * 2)
+            )
+        }
     }
 }
 
 /**
- * Tarjeta interactiva de seleccion de paleta de colores para Ajustes y Bienvenida.
- * Encapsula la cabecera uniforme con distintivo circular y las muestras circulares de paleta.
+ * Dibuja una muestra bicromatica dividida horizontalmente con contorno tonal exterior.
+ */
+private fun DrawScope.drawSplitHorizontalSwatch(
+    topColor: Color,
+    bottomColor: Color,
+    outlineColor: Color,
+    strokeWidthPx: Float
+) {
+    drawArc(color = topColor, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+    drawArc(color = bottomColor, startAngle = 0f, sweepAngle = 180f, useCenter = true)
+    drawCircle(color = outlineColor, style = Stroke(width = strokeWidthPx))
+}
+
+/**
+ * Tarjeta interactiva de seleccion de paleta de colores en cuadricula fija 5x2 para Ajustes y Bienvenida.
+ * Muestra el nombre activo junto a la descripcion en cabecera eliminando etiquetas repetidas bajo las muestras.
  */
 @Composable
 internal fun ColorPaletteSettingCard(
@@ -1113,6 +1120,35 @@ internal fun ColorPaletteSettingCard(
     shape: Shape,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val isDark = UlamaTheme.isDark
+    val dimensions = UlamaTheme.dimensions
+    val dynamicColors = remember(context, isDark) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else {
+            null
+        }
+    }
+    val dynamicPrimary = dynamicColors?.primary ?: DarkGreen
+    val dynamicSecondary = dynamicColors?.secondaryContainer ?: VanillaWhite
+    val paletteRows = remember { ColorPalette.entries.chunked(5) }
+    val paletteName = stringResource(colorPalette.labelRes)
+    val paletteDesc = stringResource(colorPalette.descriptionRes)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val variantColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val subtitleAnnotated = remember(paletteName, paletteDesc, primaryColor, variantColor) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)) {
+                append(paletteName)
+            }
+            withStyle(SpanStyle(color = variantColor)) {
+                append(" · ")
+                append(paletteDesc)
+            }
+        }
+    }
+
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1124,14 +1160,11 @@ internal fun ColorPaletteSettingCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = UlamaTheme.spacing.medium,
-                        vertical = UlamaTheme.spacing.medium
-                    )
+                    .padding(UlamaTheme.spacing.medium)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(dimensions.settingsIconBadgeSize)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
@@ -1140,7 +1173,7 @@ internal fun ColorPaletteSettingCard(
                         painter = painterResource(R.drawable.ic_colors),
                         contentDescription = stringResource(R.string.cd_settings_colors),
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(dimensions.iconMedium)
                     )
                 }
 
@@ -1153,18 +1186,11 @@ internal fun ColorPaletteSettingCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = when (colorPalette) {
-                            ColorPalette.DYNAMIC -> stringResource(R.string.settings_color_palette_dynamic_desc)
-                            ColorPalette.ULAMA -> stringResource(R.string.settings_color_palette_ulama_desc)
-                            ColorPalette.MONOCHROME -> stringResource(R.string.settings_color_palette_monochrome_desc)
-                            ColorPalette.PURPLE -> stringResource(R.string.settings_color_palette_purple_desc)
-                            ColorPalette.BLUE -> stringResource(R.string.settings_color_palette_blue_desc)
-                            ColorPalette.AMBER -> stringResource(R.string.settings_color_palette_amber_desc)
-                        },
+                        text = subtitleAnnotated,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1173,63 +1199,25 @@ internal fun ColorPaletteSettingCard(
                 verticalArrangement = Arrangement.spacedBy(UlamaTheme.spacing.small),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = UlamaTheme.spacing.medium)
+                    .padding(horizontal = UlamaTheme.spacing.small)
                     .padding(bottom = UlamaTheme.spacing.medium)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(
-                        UlamaTheme.spacing.small,
-                        Alignment.CenterHorizontally
-                    ),
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.DYNAMIC,
-                        isSelected = colorPalette == ColorPalette.DYNAMIC,
-                        onClick = { onColorPaletteChanged(ColorPalette.DYNAMIC) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.ULAMA,
-                        isSelected = colorPalette == ColorPalette.ULAMA,
-                        onClick = { onColorPaletteChanged(ColorPalette.ULAMA) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.MONOCHROME,
-                        isSelected = colorPalette == ColorPalette.MONOCHROME,
-                        onClick = { onColorPaletteChanged(ColorPalette.MONOCHROME) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(
-                        UlamaTheme.spacing.small,
-                        Alignment.CenterHorizontally
-                    ),
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.PURPLE,
-                        isSelected = colorPalette == ColorPalette.PURPLE,
-                        onClick = { onColorPaletteChanged(ColorPalette.PURPLE) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.BLUE,
-                        isSelected = colorPalette == ColorPalette.BLUE,
-                        onClick = { onColorPaletteChanged(ColorPalette.BLUE) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ColorPaletteSwatch(
-                        palette = ColorPalette.AMBER,
-                        isSelected = colorPalette == ColorPalette.AMBER,
-                        onClick = { onColorPaletteChanged(ColorPalette.AMBER) },
-                        modifier = Modifier.weight(1f)
-                    )
+                paletteRows.forEach { rowPalettes ->
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowPalettes.forEach { palette ->
+                            ColorPaletteSwatch(
+                                palette = palette,
+                                isSelected = colorPalette == palette,
+                                dynamicPrimary = dynamicPrimary,
+                                dynamicSecondary = dynamicSecondary,
+                                onClick = { onColorPaletteChanged(palette) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1237,7 +1225,7 @@ internal fun ColorPaletteSettingCard(
 }
 
 /**
- * Tarjeta interactiva de seleccion de modo de tema claro, oscuro o del sistema.
+ * Tarjeta interactiva de seleccion de modo de tema claro, oscuro, AMOLED o del sistema.
  * Utiliza botonera conectada de Material 3 Expressive y distintivo circular uniforme.
  */
 @Composable
@@ -1266,7 +1254,7 @@ internal fun ThemeModeSettingCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(UlamaTheme.dimensions.settingsIconBadgeSize)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
@@ -1275,7 +1263,7 @@ internal fun ThemeModeSettingCard(
                         painter = painterResource(R.drawable.ic_dark_mode),
                         contentDescription = stringResource(R.string.cd_theme_mode_icon),
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
                     )
                 }
 
@@ -1290,7 +1278,7 @@ internal fun ThemeModeSettingCard(
             }
 
             ExpressiveConnectedButtonGroup(
-                options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
+                options = ThemeMode.entries,
                 selectedOption = themeMode,
                 onOptionSelected = onThemeModeChanged,
                 labelProvider = { mode ->
@@ -1298,8 +1286,181 @@ internal fun ThemeModeSettingCard(
                         ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_mode_system)
                         ThemeMode.LIGHT -> stringResource(R.string.settings_theme_mode_light)
                         ThemeMode.DARK -> stringResource(R.string.settings_theme_mode_dark)
+                        ThemeMode.AMOLED -> stringResource(R.string.settings_theme_mode_amoled)
                     }
                 }
+            )
+        }
+    }
+}
+
+/**
+ * Tarjeta interactiva para elegir el algoritmo DynamicScheme en cuadricula conectada 4x2.
+ * Se deshabilita y atenua cuando la paleta activa es Mono al tener saturacion cero.
+ */
+@Composable
+internal fun ColorSchemeSettingCard(
+    colorSchemeStyle: ColorSchemeStyle,
+    isMonochrome: Boolean,
+    onColorSchemeStyleChanged: (ColorSchemeStyle) -> Unit,
+    shape: Shape,
+    modifier: Modifier = Modifier
+) {
+    val schemeRows = remember { ColorSchemeStyle.entries.chunked(4) }
+    val controlsEnabled = !isMonochrome
+    val subtitleText = if (isMonochrome) {
+        stringResource(R.string.settings_color_scheme_mono_disabled)
+    } else {
+        stringResource(colorSchemeStyle.descriptionRes)
+    }
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = UlamaTheme.borders.cardBorder,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(UlamaTheme.spacing.medium)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = UlamaTheme.spacing.medium)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(UlamaTheme.dimensions.settingsIconBadgeSize)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_palette),
+                        contentDescription = stringResource(R.string.cd_settings_scheme),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(UlamaTheme.spacing.medium))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_color_scheme_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (controlsEnabled) 1f else 0.38f)
+            ) {
+                schemeRows.forEach { rowOptions ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowOptions.forEachIndexed { index, style ->
+                            ConnectedOptionButton(
+                                label = stringResource(style.labelRes),
+                                isSelected = controlsEnabled && style == colorSchemeStyle,
+                                index = index,
+                                lastIndex = rowOptions.lastIndex,
+                                isCompact = true,
+                                enabled = controlsEnabled,
+                                onClick = { onColorSchemeStyleChanged(style) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tarjeta interactiva para ajustar el nivel de contraste tonal HCT de Material 3 sin alterar grosores de borde.
+ */
+@Composable
+internal fun ContrastSettingCard(
+    contrastLevel: ContrastLevel,
+    onContrastLevelChanged: (ContrastLevel) -> Unit,
+    shape: Shape,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = UlamaTheme.borders.cardBorder,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(UlamaTheme.spacing.medium)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = UlamaTheme.spacing.medium)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(UlamaTheme.dimensions.settingsIconBadgeSize)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_contrast),
+                        contentDescription = stringResource(R.string.cd_settings_contrast),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UlamaTheme.dimensions.iconMedium)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(UlamaTheme.spacing.medium))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_contrast_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_contrast_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            ExpressiveConnectedButtonGroup(
+                options = ContrastLevel.entries,
+                selectedOption = contrastLevel,
+                onOptionSelected = onContrastLevelChanged,
+                labelProvider = { level -> stringResource(level.labelRes) }
             )
         }
     }
@@ -1696,15 +1857,9 @@ private fun buildAppearanceSummary(settings: AppSettings): String {
         ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_mode_system)
         ThemeMode.LIGHT -> stringResource(R.string.settings_theme_mode_light)
         ThemeMode.DARK -> stringResource(R.string.settings_theme_mode_dark)
+        ThemeMode.AMOLED -> stringResource(R.string.settings_theme_mode_amoled)
     }
-    val paletteLabel = when (settings.colorPalette) {
-        ColorPalette.DYNAMIC -> stringResource(R.string.settings_color_palette_dynamic)
-        ColorPalette.ULAMA -> stringResource(R.string.settings_color_palette_ulama)
-        ColorPalette.MONOCHROME -> stringResource(R.string.settings_color_palette_monochrome)
-        ColorPalette.PURPLE -> stringResource(R.string.settings_color_palette_purple)
-        ColorPalette.BLUE -> stringResource(R.string.settings_color_palette_blue)
-        ColorPalette.AMBER -> stringResource(R.string.settings_color_palette_amber)
-    }
+    val paletteLabel = stringResource(settings.colorPalette.labelRes)
     val motionLabel = when (settings.motionStyle) {
         MotionStyle.EXPRESSIVE -> stringResource(R.string.settings_motion_expressive)
         MotionStyle.STANDARD -> stringResource(R.string.settings_motion_standard)

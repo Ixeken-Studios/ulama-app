@@ -2,6 +2,8 @@ package com.ixeken.ulama.data.repository
 
 import android.content.SharedPreferences
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ColorSchemeStyle
+import com.ixeken.ulama.core.model.ContrastLevel
 import com.ixeken.ulama.core.model.ControlCenterTileConfig
 import com.ixeken.ulama.core.model.ControlCenterTileSize
 import com.ixeken.ulama.core.model.MotionStyle
@@ -33,6 +35,8 @@ class AppSettingsRepositoryTest {
         val initial = repository.settings.value
         assertEquals(ThemeMode.SYSTEM, initial.themeMode)
         assertEquals(ColorPalette.DYNAMIC, initial.colorPalette)
+        assertEquals(ColorSchemeStyle.TONAL_SPOT, initial.colorSchemeStyle)
+        assertEquals(ContrastLevel.STANDARD, initial.contrastLevel)
         assertEquals(MotionStyle.EXPRESSIVE, initial.motionStyle)
         assertEquals(5, initial.notificationLeadMinutes)
         assertEquals(false, initial.autoFollowFavorites)
@@ -52,6 +56,10 @@ class AppSettingsRepositoryTest {
         repository.setThemeMode(ThemeMode.LIGHT)
         assertEquals(ThemeMode.LIGHT, repository.settings.value.themeMode)
         assertEquals(ThemeMode.LIGHT.name, fakePrefs.getString("settings_theme_mode", null))
+
+        repository.setThemeMode(ThemeMode.AMOLED)
+        assertEquals(ThemeMode.AMOLED, repository.settings.value.themeMode)
+        assertEquals(ThemeMode.AMOLED.name, fakePrefs.getString("settings_theme_mode", null))
     }
 
     @Test
@@ -64,8 +72,50 @@ class AppSettingsRepositoryTest {
         assertEquals(ColorPalette.MONOCHROME, repository.settings.value.colorPalette)
         assertEquals(ColorPalette.MONOCHROME.name, fakePrefs.getString("settings_color_palette", null))
 
+        listOf(
+            ColorPalette.TERRACOTTA,
+            ColorPalette.TEAL,
+            ColorPalette.RASPBERRY,
+            ColorPalette.WINE
+        ).forEach { palette ->
+            repository.setColorPalette(palette)
+            assertEquals(palette, repository.settings.value.colorPalette)
+            assertEquals(palette.name, fakePrefs.getString("settings_color_palette", null))
+        }
+
         repository.setColorPalette(ColorPalette.DYNAMIC)
         assertEquals(ColorPalette.DYNAMIC, repository.settings.value.colorPalette)
+    }
+
+    @Test
+    fun setColorSchemeStyleAndContrastLevel_updateStateAndPersist() {
+        repository.setColorSchemeStyle(ColorSchemeStyle.EXPRESSIVE)
+        assertEquals(ColorSchemeStyle.EXPRESSIVE, repository.settings.value.colorSchemeStyle)
+        assertEquals(
+            ColorSchemeStyle.EXPRESSIVE.name,
+            fakePrefs.getString("settings_color_scheme_style", null)
+        )
+
+        repository.setContrastLevel(ContrastLevel.HIGH)
+        assertEquals(ContrastLevel.HIGH, repository.settings.value.contrastLevel)
+        assertEquals(
+            ContrastLevel.HIGH.name,
+            fakePrefs.getString("settings_contrast_level", null)
+        )
+    }
+
+    @Test
+    fun invalidPersistedThemeEnums_fallbackToDefaults() {
+        fakePrefs.putString("settings_theme_mode", "OBSOLETE_MODE")
+        fakePrefs.putString("settings_color_palette", "OBSOLETE_PALETTE")
+        fakePrefs.putString("settings_color_scheme_style", "OBSOLETE_STYLE")
+        fakePrefs.putString("settings_contrast_level", "OBSOLETE_CONTRAST")
+
+        val loaded = AppSettingsRepositoryImpl(fakePrefs).settings.value
+        assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
+        assertEquals(ColorPalette.DYNAMIC, loaded.colorPalette)
+        assertEquals(ColorSchemeStyle.TONAL_SPOT, loaded.colorSchemeStyle)
+        assertEquals(ContrastLevel.STANDARD, loaded.contrastLevel)
     }
 
     @Test
@@ -158,6 +208,8 @@ class AppSettingsRepositoryTest {
     fun preloadedPreferences_areLoadedCorrectly() {
         fakePrefs.putString("settings_theme_mode", ThemeMode.DARK.name)
         fakePrefs.putString("settings_color_palette", ColorPalette.ULAMA.name)
+        fakePrefs.putString("settings_color_scheme_style", ColorSchemeStyle.VIBRANT.name)
+        fakePrefs.putString("settings_contrast_level", ContrastLevel.MEDIUM.name)
         fakePrefs.putString("settings_motion_style", MotionStyle.STANDARD.name)
         fakePrefs.putInt("settings_notification_lead_minutes", 10)
         fakePrefs.putBoolean("settings_auto_follow_favorites", true)
@@ -170,6 +222,8 @@ class AppSettingsRepositoryTest {
         val loaded = newRepo.settings.value
         assertEquals(ThemeMode.DARK, loaded.themeMode)
         assertEquals(ColorPalette.ULAMA, loaded.colorPalette)
+        assertEquals(ColorSchemeStyle.VIBRANT, loaded.colorSchemeStyle)
+        assertEquals(ContrastLevel.MEDIUM, loaded.contrastLevel)
         assertEquals(MotionStyle.STANDARD, loaded.motionStyle)
         assertEquals(10, loaded.notificationLeadMinutes)
         assertEquals(true, loaded.autoFollowFavorites)

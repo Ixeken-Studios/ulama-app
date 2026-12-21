@@ -3,6 +3,7 @@ package com.ixeken.ulama.ui.theme
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
@@ -13,11 +14,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ixeken.ulama.core.model.ColorPalette
+import com.ixeken.ulama.core.model.ColorSchemeStyle
+import com.ixeken.ulama.core.model.ContrastLevel
+import com.materialkolor.PaletteStyle
+import com.materialkolor.material3.dynamicColorScheme
 
 /**
  * Nivel 2: Tokens semanticos para el esquema de color oscuro.
@@ -481,12 +487,76 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 val LocalDataSaver = staticCompositionLocalOf { false }
 
 /**
+ * Determina si debe conservarse el esquema curado historico de Ulama en lugar de regenerar con MaterialKolor.
+ * Esto protege la apariencia exacta de los usuarios actuales cuando no han cambiado esquema ni contraste.
+ */
+internal fun shouldUseCuratedScheme(
+    palette: ColorPalette,
+    style: ColorSchemeStyle,
+    contrast: ContrastLevel
+): Boolean {
+    val isGeneratedPalette = when (palette) {
+        ColorPalette.TERRACOTTA,
+        ColorPalette.TEAL,
+        ColorPalette.RASPBERRY,
+        ColorPalette.WINE -> true
+        else -> false
+    }
+    if (isGeneratedPalette) return false
+    return style == ColorSchemeStyle.TONAL_SPOT && contrast == ContrastLevel.STANDARD
+}
+
+/**
+ * Resuelve la semilla cromatica base para generacion HCT en MaterialKolor.
+ * En DYNAMIC usa la semilla clara del wallpaper para preservar el matiz saturado incluso en modo oscuro.
+ */
+internal fun resolvePaletteSeedColor(
+    palette: ColorPalette,
+    dynamicSeed: Color?
+): Color = when (palette) {
+    ColorPalette.DYNAMIC -> dynamicSeed ?: DarkGreen
+    ColorPalette.ULAMA -> DarkGreen
+    ColorPalette.MONOCHROME -> MonoMidGray
+    ColorPalette.PURPLE -> PurplePrimary
+    ColorPalette.BLUE -> BluePrimary
+    ColorPalette.AMBER -> AmberPrimary
+    ColorPalette.TERRACOTTA -> TerracottaSeed
+    ColorPalette.TEAL -> TealSeed
+    ColorPalette.RASPBERRY -> RaspberrySeed
+    ColorPalette.WINE -> WineSeed
+}
+
+/**
+ * Ajusta las superficies base a negro puro para pantallas AMOLED preservando el escalonado tonal de contenedores.
+ */
+internal fun ColorScheme.applyAmoledSurface(): ColorScheme = copy(
+    background = ScrimBlack,
+    surface = ScrimBlack,
+    surfaceDim = ScrimBlack,
+    surfaceContainerLowest = ScrimBlack
+)
+
+private fun ColorSchemeStyle.toPaletteStyle(): PaletteStyle = when (this) {
+    ColorSchemeStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+    ColorSchemeStyle.VIBRANT -> PaletteStyle.Vibrant
+    ColorSchemeStyle.EXPRESSIVE -> PaletteStyle.Expressive
+    ColorSchemeStyle.NEUTRAL -> PaletteStyle.Neutral
+    ColorSchemeStyle.FIDELITY -> PaletteStyle.Fidelity
+    ColorSchemeStyle.CONTENT -> PaletteStyle.Content
+    ColorSchemeStyle.RAINBOW -> PaletteStyle.Rainbow
+    ColorSchemeStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+}
+
+/**
  * Tema principal de Ulama que aplica los tokens semanticos del sistema, formas, espaciado y movimiento desacoplado.
- * Soporta Dynamic Color en Android 12+, la paleta oficial Ulama y el esquema Monocromatico.
+ * Soporta Dynamic Color en Android 12+, paletas curadas y generacion HCT con MaterialKolor para esquemas, contraste y AMOLED.
  *
  * @param darkTheme Determina si se aplica la variante oscura del tema.
  * @param dynamicColor Habilita la extraccion dinamica de color del sistema en Android 12 o superior.
- * @param colorPalette Paleta de color semantica seleccionada (Dynamic, Ulama o Monochrome).
+ * @param colorPalette Paleta de color semantica seleccionada.
+ * @param colorSchemeStyle Algoritmo DynamicScheme utilizado al generar tokens con MaterialKolor.
+ * @param contrastLevel Nivel de contraste tonal HCT (0.0, 0.5 o 1.0) sin engrosar bordes.
+ * @param isAmoled Convierte las superficies base a negro puro cuando el tema oscuro esta activo.
  * @param isExpressiveMotion Conmuta entre simulacion de fisicas con rebote (Expressive) o curvas estandar (Standard).
  * @param dataSaver Activa la restriccion de descarga de escudos no presentes en cache local.
  * @param content Contenido composable envuelto bajo la jerarquia del tema.
@@ -496,29 +566,64 @@ fun UlamaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     colorPalette: ColorPalette = if (dynamicColor) ColorPalette.DYNAMIC else ColorPalette.ULAMA,
+    colorSchemeStyle: ColorSchemeStyle = ColorSchemeStyle.TONAL_SPOT,
+    contrastLevel: ContrastLevel = ContrastLevel.STANDARD,
+    isAmoled: Boolean = false,
     isExpressiveMotion: Boolean = true,
     dataSaver: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        colorPalette == ColorPalette.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val context = LocalContext.current
+    val amoledActive = darkTheme && isAmoled
+    val colorScheme = remember(
+        context,
+        darkTheme,
+        colorPalette,
+        colorSchemeStyle,
+        contrastLevel,
+        amoledActive
+    ) {
+        val baseScheme = if (shouldUseCuratedScheme(colorPalette, colorSchemeStyle, contrastLevel)) {
+            val curated = when {
+                colorPalette == ColorPalette.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                }
+                colorPalette == ColorPalette.MONOCHROME -> {
+                    if (darkTheme) MonochromeDarkColorScheme else MonochromeLightColorScheme
+                }
+                colorPalette == ColorPalette.PURPLE -> {
+                    if (darkTheme) PurpleDarkColorScheme else PurpleLightColorScheme
+                }
+                colorPalette == ColorPalette.BLUE -> {
+                    if (darkTheme) BlueDarkColorScheme else BlueLightColorScheme
+                }
+                colorPalette == ColorPalette.AMBER -> {
+                    if (darkTheme) AmberDarkColorScheme else AmberLightColorScheme
+                }
+                darkTheme -> UlamaDarkColorScheme
+                else -> UlamaLightColorScheme
+            }
+            if (amoledActive) curated.applyAmoledSurface() else curated
+        } else {
+            val dynamicSeed = if (colorPalette == ColorPalette.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                dynamicLightColorScheme(context).primary
+            } else {
+                null
+            }
+            val resolvedStyle = if (colorPalette.isMonochrome) {
+                PaletteStyle.Monochrome
+            } else {
+                colorSchemeStyle.toPaletteStyle()
+            }
+            dynamicColorScheme(
+                seedColor = resolvePaletteSeedColor(colorPalette, dynamicSeed),
+                isDark = darkTheme,
+                isAmoled = amoledActive,
+                style = resolvedStyle,
+                contrastLevel = contrastLevel.value
+            )
         }
-        colorPalette == ColorPalette.MONOCHROME -> {
-            if (darkTheme) MonochromeDarkColorScheme else MonochromeLightColorScheme
-        }
-        colorPalette == ColorPalette.PURPLE -> {
-            if (darkTheme) PurpleDarkColorScheme else PurpleLightColorScheme
-        }
-        colorPalette == ColorPalette.BLUE -> {
-            if (darkTheme) BlueDarkColorScheme else BlueLightColorScheme
-        }
-        colorPalette == ColorPalette.AMBER -> {
-            if (darkTheme) AmberDarkColorScheme else AmberLightColorScheme
-        }
-        darkTheme -> UlamaDarkColorScheme
-        else -> UlamaLightColorScheme
+        baseScheme
     }
     val motion = if (isExpressiveMotion) UlamaMotion.Expressive else UlamaMotion.Standard
     val motionScheme = if (isExpressiveMotion) MotionScheme.expressive() else MotionScheme.standard()
